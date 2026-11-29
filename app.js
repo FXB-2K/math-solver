@@ -79,7 +79,12 @@
   function typeset(el, n) {
     if (!el) return Promise.resolve();
     n = n || 0;
-    if (!mjxReady) { pending.add(el); return Promise.resolve(); }
+    if (!mjxReady) {
+      pending.add(el);
+      // 有内容要排版时才加载 MathJax（2 MB），没内容就不下载
+      if (window.__ensureMathJax) window.__ensureMathJax();
+      return Promise.resolve();
+    }
     // 只有"标记已排版"且内部确实没有残留 $...$ 源码时才跳过。
     // 详情页/整卷页复用同一个容器并重写 innerHTML，只认标记会把新内容整片漏掉。
     if (el.dataset.ts === '1' && !hasRaw(el)) return Promise.resolve();
@@ -97,6 +102,7 @@
       // 等一帧，折叠块展开动画结束后再量，否则量到的是隐藏态
       requestAnimationFrame(() => requestAnimationFrame(() => fixWide(el)));
     };
+    if (!window.MathJax || !MathJax.typesetPromise) { retry(); return Promise.resolve(); }
     try { return MathJax.typesetPromise([el]).then(done, retry); } catch (e) { retry(); return Promise.resolve(); }
   }
   // 长公式：MathJax 的 SVG 带 max-width，超宽时会被整体等比缩小，超得多就糊成一片。
@@ -228,7 +234,42 @@
     if (t === 'formula') renderFormula();
     if (t === 'map') renderMap();
     if (t === 'me') renderMe();
-    if (t === 'solver' && window.MathSolverUI) window.MathSolverUI.mount();
+    if (t === 'solver') mountSolverLazy();
+  }
+
+  /* 解题页：资源体积大（约 4.4 MB），点进 tab 才加载 */
+  let solverLoading = false;
+  function mountSolverLazy() {
+    // 已加载过 → 直接挂载
+    if (window.MathSolverUI && window.MathCore) {
+      try { window.MathSolverUI.mount(); } catch (e) {}
+      return;
+    }
+    if (solverLoading) return;
+    solverLoading = true;
+
+    const statusEl = document.getElementById('msStatus');
+    if (statusEl) statusEl.textContent = '正在加载计算引擎…';
+
+    const p = window.__loadSolverAssets
+      ? window.__loadSolverAssets(function (pct) {
+          const el = document.getElementById('msStatus');
+          if (el) el.textContent = '正在加载计算引擎 ' + Math.round(pct * 100) + '%';
+        })
+      : Promise.resolve();
+
+    p.then(function () {
+      solverLoading = false;
+      if (window.MathSolverUI) {
+        try { window.MathSolverUI.mount(); } catch (e) {}
+      }
+      const el = document.getElementById('msStatus');
+      if (el) el.textContent = '';
+    }).catch(function () {
+      solverLoading = false;
+      const el = document.getElementById('msStatus');
+      if (el) el.textContent = '引擎加载失败，请刷新重试';
+    });
   }
 
   /* ---------------- 题库 ---------------- */
@@ -2354,9 +2395,19 @@
     $('#detail').setAttribute('aria-hidden', 'true');
     $('#paper').setAttribute('aria-hidden', 'true');
 
-    if (window.MathJax && MathJax.startup) {
-      MathJax.startup.promise.then(() => { mjxReady = true; flushPending(); });
-    }
+    // MathJax 完全按需：只有真正要排版公式时才加载（见 typeset()）
+    // 注意：懒加载过程中 MathJax 对象可能已存在但 startup.promise 还没就绪，
+    // 必须两层判断，否则 boot 会抛错中断，整个题库卡在"加载中"
+    (function waitMjx(tries) {
+      try {
+        if (window.MathJax && MathJax.startup && MathJax.startup.promise
+            && typeof MathJax.startup.promise.then === 'function') {
+          MathJax.startup.promise.then(() => { mjxReady = true; flushPending(); });
+          return;
+        }
+      } catch (e) { /* 继续等 */ }
+      if (tries < 600) setTimeout(() => waitMjx(tries + 1), 100);
+    })(0);
 
     try { await loadIndex(); } catch (e) {
       if (!curSubject().ready) { switchTab('tiku'); return; }

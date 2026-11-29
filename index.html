@@ -23,14 +23,6 @@ try {
 <script src="deploy-mode.js"></script>
 <script src="clean-url.js"></script>
 <link rel="stylesheet" href="app.css" data-page-node-id="Y8EyH4viP9egMIhGjS7DBC">
-<link rel="stylesheet" href="solver.css">
-<link rel="stylesheet" href="solver-kb.css">
-<link rel="stylesheet" href="problem-parse.css">
-<link rel="stylesheet" href="ocr.css">
-<link rel="stylesheet" href="ocr-proof.css">
-<link rel="stylesheet" href="vendor/mathlive/mathlive-fonts.css">
-<link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
-<link rel="stylesheet" href="math-input.css">
 <link rel="stylesheet" href="web.css">
 <link rel="stylesheet" href="brand.css">
 <link rel="stylesheet" href="tiku.css">
@@ -356,23 +348,103 @@ window.MathJax = {
   startup: { typeset: false }
 };
 </script>
-<script src="vendor/mathjax-tex-svg.js"></script>
+<script>
+/* ============================================================
+   按需加载器：解题页用到的重型资源（约 4.4 MB）不在首屏加载
+   - 首屏只下载 app.css / app.js 等必要文件（约 300 KB）
+   - 用户点「解题」tab 时才加载 MathJax / MathLive / 计算引擎
+   这样在国内网络下打开首页不会再转圈等几十秒
+   ============================================================ */
+(function () {
+  'use strict';
+  var loaded = {};
+  var pending = {};
+
+  var CSS_LIST = [
+    'solver.css', 'solver-kb.css', 'problem-parse.css',
+    'ocr.css', 'ocr-proof.css', 'math-input.css',
+    'vendor/mathlive/mathlive-fonts.css', 'vendor/mathlive/mathlive-static.css'
+  ];
+
+  var JS_LIST = [
+    'vendor/mathjax-tex-svg.js',
+    'vendor/mathlive/mathlive.min.js',
+    'latex2cas.js',
+    'vendor/math.js',
+    'vendor/nerdamer.js',
+    'solver-core.js',
+    'vendor/tesseract/tesseract.min.js',
+    'ocr.js',
+    'choice-parse.js',
+    'problem-parse.js',
+    'math-input.js',
+    'solver-kb.js',
+    'solver.js'
+  ];
+
+  // 首页也需要 MathJax（题库里的公式要排版），但可以延后
+  function loadCSS(href) {
+    if (loaded['c:' + href]) return Promise.resolve();
+    if (pending['c:' + href]) return pending['c:' + href];
+    pending['c:' + href] = new Promise(function (res) {
+      var l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = href;
+      l.onload = l.onerror = function () { loaded['c:' + href] = 1; res(); };
+      document.head.appendChild(l);
+    });
+    return pending['c:' + href];
+  }
+
+  function loadJS(src) {
+    if (loaded['j:' + src]) return Promise.resolve();
+    if (pending['j:' + src]) return pending['j:' + src];
+    pending['j:' + src] = new Promise(function (res) {
+      var sc = document.createElement('script');
+      sc.src = src;
+      sc.async = false;
+      sc.onload = sc.onerror = function () { loaded['j:' + src] = 1; res(); };
+      document.head.appendChild(sc);
+    });
+    return pending['j:' + src];
+  }
+
+  // 顺序加载（后面的依赖前面的，比如 solver.js 依赖 solver-core.js）
+  function loadSeq(list) {
+    return list.reduce(function (p, f) {
+      return p.then(function () { return loadJS(f); });
+    }, Promise.resolve());
+  }
+
+  window.__loadSolverAssets = function (onProgress) {
+    var total = CSS_LIST.length + JS_LIST.length;
+    var done = 0;
+    function tick() {
+      done++;
+      if (onProgress) onProgress(done / total);
+    }
+    var p = Promise.all(CSS_LIST.map(function (f) {
+      return loadCSS(f).then(tick);
+    })).then(function () {
+      return loadSeq(JS_LIST).then(function () {
+        // 顺序加载不会逐条 tick，这里补上
+        done = total;
+        if (onProgress) onProgress(1);
+      });
+    });
+    return p;
+  };
+
+  // MathJax 单独暴露一个（题库要用，但可以稍后）
+  window.__ensureMathJax = function () {
+    return loadJS('vendor/mathjax-tex-svg.js');
+  };
+})();
+</script>
 <script src="bg.js"></script>
 <script src="web.js"></script>
 <script src="brand.js"></script>
 <script src="app.js"></script>
-<script src="vendor/mathlive/mathlive.min.js"></script>
-<script src="latex2cas.js"></script>
-<script src="vendor/math.js"></script>
-<script src="vendor/nerdamer.js"></script>
-<script src="solver-core.js"></script>
-<script src="vendor/tesseract/tesseract.min.js"></script>
-<script src="ocr.js"></script>
-<script src="choice-parse.js"></script>
-<script src="problem-parse.js"></script>
-<script src="math-input.js"></script>
-<script src="solver-kb.js"></script>
-<script src="solver.js"></script>
 <script src="tiku.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
