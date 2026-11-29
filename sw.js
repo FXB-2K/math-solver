@@ -1,6 +1,11 @@
-﻿/* 数二解答题 · Service Worker
+/* 数二解答题 · Service Worker
    注意：发布平台对未携带 sharecode 的请求返回 403，
    所以缓存与回落都要保留访问凭证。
+
+   v3.90 关键优化：预缓存从 6.2MB 降到 ~1MB
+   - 首屏必需（HTML/CSS/核心JS）→ 预缓存
+   - 大文件（MathJax 2MB / mathlive 0.8MB / 词库 1MB / nerdamer / mathjs）
+     → 首次真正用到时才缓存，避免打开就白屏
 */
 const SELF_URL = new URL(self.location.href);
 const SC = SELF_URL.searchParams.get('sharecode') || '';
@@ -10,67 +15,67 @@ function withSC(u) {
   return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(SC);
 }
 
-const CACHE = 'math2-v3.80.0';
-const ASSETS = [
+const CACHE = 'math2-v3.90.0';
+
+/* 首屏必需：小文件，快速装完 */
+const CORE = [
   './',
   './index.html',
-  './app.css',
-  './solver.css',
-  './web.css',
-  './brand.css',
-  './bg.js',
-  './web.js',
-  './brand.js',
-  './tiku.css',
-  './english.html',
   './home.html',
   './home.css',
   './home.js',
-  './english.css',
-  './english.js',
-  './english/words.json',
-  './english/words_more.json',
-  './tiku.js',
+  './app.css',
+  './web.css',
+  './brand.css',
+  './tiku.css',
+  './bg.js',
+  './web.js',
+  './brand.js',
+  './app.js',
   './deploy-mode.js',
   './clean-url.js',
-  './app.js',
+  './manifest.webmanifest',
+  './icon-192.png'
+];
+
+/* 大文件：按需缓存（首次访问不下载，用到时才拉） */
+const LAZY = [
+  './solver.css',
   './solver.js',
-  './vendor/nerdamer.js',
-  './vendor/math.js',
   './solver-core.js',
-  './vendor/mathlive/mathlive-static.css',
-  './vendor/mathlive/mathlive-fonts.css',
-  './vendor/mathlive/mathlive.min.js',
-  './math-input.css',
-  './math-input.js',
-  './latex2cas.js',
-  './problem-parse.js',
-  './ocr.css',
-  './ocr-proof.css',
-  './ocr.js',
-  './choice-parse.js',
-  './problem-parse.css',
   './solver-kb.js',
   './solver-kb.css',
-  './manifest.webmanifest',
-  './icon-192.png',
-  './icon-512.png',
+  './latex2cas.js',
+  './math-input.js',
+  './math-input.css',
+  './problem-parse.js',
+  './problem-parse.css',
+  './choice-parse.js',
+  './ocr.js',
+  './ocr.css',
+  './ocr-proof.css',
+  './tiku.js',
+  './english.html',
+  './english.css',
+  './english.js',
+  './vendor/math.js',
+  './vendor/nerdamer.js',
   './vendor/mathjax-tex-svg.js',
+  './vendor/mathlive/mathlive.min.js',
+  './vendor/mathlive/mathlive-fonts.css',
+  './vendor/mathlive/mathlive-static.css',
   './vendor/cloud-sdk.js',
+  './english/words.json',
+  './english/words_more.json',
   './data/math/index.json',
   './data/math/meta.json',
-  './data/math/kp/index.json',
-  './data/math/chp.json',
-  './data/politics/index.json',
-  './data/politics/meta.json',
-  './data/english/index.json',
-  './data/english/y2018.json'
-].map(withSC);
+  './data/math/chp.json'
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => Promise.all(ASSETS.map(u => c.add(u).catch(() => {}))))
+      .then(c => Promise.all(CORE.map(u => c.add(withSC(u)).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -83,16 +88,17 @@ self.addEventListener('activate', e => {
   );
 });
 
+/* 缓存优先（命中就直接用，未命中走网络并回填） */
 function cacheFirst(req) {
   return caches.match(req, { ignoreSearch: true }).then(hit => {
-    const net = fetch(req).then(r => {
+    if (hit) return hit;
+    return fetch(req).then(r => {
       if (r && r.ok && r.type === 'basic') {
         const copy = r.clone();
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
       }
       return r;
     });
-    return hit || net;
   });
 }
 
@@ -100,15 +106,12 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
 
-  // 页面导航：网络优先；403 / 断网都回落缓存，
-  // 这样装到桌面后即使不带 sharecode 也能打开
+  // 页面导航：网络优先；断网/失败回落缓存
   if (req.mode === 'navigate') {
-    // 三个主页面都进离线缓存：index.html / home.html / english.html
-    // 其他页面（如 stat.html）直连网络，避免把管理页内容盖到主页面缓存上
     const url = new URL(req.url);
     const pn = url.pathname.replace(/\/+$/, '');
-    const key = /\/home\.html$/.test(pn) ? './home.html'
-      : /\/english\.html$/.test(pn) ? './english.html'
+    const key = /\/home(\.html)?$/.test(pn) ? './home.html'
+      : /\/english(\.html)?$/.test(pn) ? './english.html'
       : (/\/(index\.html)?$/.test(pn) ? './index.html' : null);
     e.respondWith(
       fetch(req).then(r => {
@@ -136,29 +139,3 @@ self.addEventListener('fetch', e => {
 
   e.respondWith(cacheFirst(req));
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
