@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://api.deepseek.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; script-src 'self'; font-src 'self' data:">
+<title>在线自习室 · MathSolver</title>
+<link rel="icon" href="../icon-32.png">
+<link rel="stylesheet" href="study.css">
+<script type="module" src="study.js"></script>
+</head>
+<body>
+<header>
+ <strong><span>∑</span>MathSolver</strong>
+ <a id="library" href="../home.html">学习首页 ↗</a>
+ <button id="logout" class="plain" hidden>退出并清除</button>
+</header>
+<noscript>请允许浏览器使用 JavaScript 来打开在线自习室。</noscript>
+<main>
+<section id="login" hidden>
+ <div class="intro">
+  <svg viewBox="0 0 340 126" aria-hidden="true" fill="none">
+   <defs>
+    <pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse"><path d="M0 17V0H17" stroke="currentColor" opacity=".16"/></pattern>
+    <linearGradient id="area" x2="0" y2="1"><stop stop-color="#7268ff" stop-opacity=".45"/><stop offset="1" stop-color="#7268ff" stop-opacity=".06"/></linearGradient>
+   </defs>
+   <rect width="340" height="126" fill="url(#grid)"/>
+   <path d="M45 6V120M16 93H324" stroke="currentColor" opacity=".45"/>
+   <path d="M133 93V59Q181 -9 239 52V93" fill="url(#area)"/>
+   <path d="M133 93V59M239 52V93" stroke="currentColor" stroke-dasharray="3 4"/>
+   <path d="M18 55Q74 143 133 59Q181 -9 239 52T322 57" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+   <g fill="currentColor"><circle cx="133" cy="59" r="4"/><circle cx="239" cy="52" r="4"/>
+    <text x="174" y="72" font-size="25" font-family="Georgia,serif" font-style="italic">∫</text>
+    <text x="259" y="34" font-size="16" font-family="Georgia,serif" font-style="italic">f (x)</text>
+   </g>
+  </svg>
+ </div>
+ <h1>在线自习室</h1>
+ <p>拍下整页试题，自动分题、逐题解答。</p>
+ <form id="access" autocomplete="off">
+  <div class="bar">
+   <label for="key">DeepSeek API Key</label>
+   <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>
+  </div>
+  <div class="entry">
+   <input type="password" id="key" placeholder="粘贴你的 API Key" maxlength="256" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" required>
+   <button type="button" class="plain" id="reveal" aria-pressed="false">显示</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <button id="connect" type="submit">验证并进入</button>
+ </form>
+ <div class="note">
+  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 11 3 3 5-5"/></svg>
+  <div>密钥仅在当前页面使用，刷新或退出即清除。浏览器直接连接 DeepSeek，识图和解题费用由你的 API 账户承担。</div>
+ </div>
+</section>
+<div id="workspace" hidden>
+<div class="bar heading"><h1>在线自习室</h1><span>DeepSeek Flash</span></div>
+<section id="capture">
+<div class="bar"><h2>拍照识题</h2><small style="margin:0">支持整页多题</small></div>
+<div class="bar" id="photoActions">
+  <label class="pick">拍照<input type="file" id="camera" accept="image/*" capture="environment"></label>
+  <label class="pick">从相册选图<input type="file" id="file" accept="image/*"></label>
+</div>
+<div id="photo" hidden>
+  <canvas id="preview" aria-label="待识别的照片"></canvas>
+  <div class="bar" id="actions">
+    <button class="plain" id="crop">框选题目</button>
+    <button class="plain" id="rotate">旋转</button>
+    <button class="plain" id="reset">还原</button>
+    <button class="plain" id="remove">移除</button>
+  </div>
+</div>
+
+<small id="privacy">只发送预览范围内的图片，请先裁去个人信息。整页解题包含一次读图和一次合并解答，分别计费。</small>
+<button id="solvePage" disabled>整页识别并解题</button>
+<button id="recognize" class="secondary" disabled>只识别，先核对</button>
+<p id="status" role="status">拍下整页或选择照片，自动按题号分题。</p>
+</section>
+<section id="review">
+<div class="bar"><h2 id="reviewTitle">输入题目</h2><small id="count">0 / 4000</small></div>
+<div id="batch" hidden>
+ <div class="bar"><button id="select" class="plain">取消全选</button><button id="manual" class="plain">切换到手动输入</button></div>
+ <div id="questions"></div>
+</div>
+<div id="single">
+<textarea id="input" rows="3" autocomplete="off" aria-label="题目文字" placeholder="识别结果会填到这里，也可以直接输入题目"></textarea>
+<div id="mathPreview" hidden></div>
+<math-field id="formula" hidden></math-field>
+</div>
+<button id="go" disabled>发送给 DeepSeek 解题</button>
+<small id="hint">仅发送上方文字，按 DeepSeek 的规则计费。每次独立提问。</small>
+</section>
+<div id="activity" role="status" hidden><span>正在处理…</span><button id="cancel" class="plain">停止</button></div>
+<section id="answer" hidden>
+ <div class="bar"><h2>DeepSeek 解答</h2><button class="plain" id="back">返回核对题目 ↑</button></div>
+ <small id="progress" role="status"></small><div id="result"></div>
+</section>
+<small class="foot">AI 解答仅供参考，请核对题目、公式和计算过程。</small>
+</div>
+</main>
+</body>
+</html>
