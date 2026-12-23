@@ -1,5 +1,5 @@
 import {state,mark,notify} from './archive.js';
-import {solveQuestions,structured} from './teacher.js';
+import {solveQuestions,structured} from './teacher.js?v=4';
 
 const $=id=>document.getElementById(id);
 const subjects={math:'数学二',english:'英语二',politics:'政治'};

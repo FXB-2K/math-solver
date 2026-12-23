@@ -1,6 +1,7 @@
-import {structured,solveQuestions,readPage} from './teacher.js';
+import {structured,solveQuestions,readPage} from './teacher.js?v=4';
+import {split,parseReading} from './reading-input.js?v=4';
 import {state,save,notify} from './archive.js';
-import {alignLesson,alignTranslation,roles} from './alignment.js?v=3';
+import {alignLesson,alignTranslation,repairLesson,roles} from './alignment.js?v=4';
 
 const $=id=>document.getElementById(id);
 const defaults=matchMedia('(prefers-color-scheme: dark)').matches?
@@ -27,15 +28,12 @@ const translate=`只翻译 selected 中的句子。before 和 after 仅用于理
 最后才给译文配色。natural 按 translation 从左到右切分，逐字照抄，包括标点。每段标注对应英文语块在 chunks 中从 1 开始的位置，与分析序号无关。可重复或省略编号。无法准确对应就填 []，不得为配色改写译文。
 note 用初学者听得懂的话，结合译文解释关键语序、固定搭配和省译原因。不要提及字段名、编号或输出要求。`;
 const task=translate+`
-输出 JSON {"translation":"完整中文译文","chunks":[["原文连续语块","成分","语境释义",分析序号,"中文理由"]],"natural":[[语块位置,"译文原样片段"]],"note":"翻译讲解"}。
-chunks 按 selected 原文排列，不得改动或遗漏单词、大小写、标点，不得重叠。每块通常 1 到 7 词。保留缩写和完形填空的数字，不补关系词或填空答案。成分限谓语、主语、宾语、定语、状语、表语、补语、连接、其他。分析序号是 1 到块数的整数排列，先找主句谓语，再找主语和宾表，最后处理修饰和从句，结合实际句型调整。逐块解释判断依据，指出从句内部主谓、修饰对象、代词指代、熟词语境义、介词、助动词和固定搭配，每个不单译的词也要解释。遇歧义说明不确定。`;
+输出 JSON {"translation":"完整中文译文","chunks":[{"en":"原文连续语块","role":"成分","zh":"语境释义","order":1,"reason":"中文理由"}],"natural":[[语块位置,"译文原样片段"]],"note":"翻译讲解"}。
+每个语块都必须有非空的 en，只复制选中句中的连续英文。无单独译词时 zh 写“不单译”。不得增加空行、隐含词、单独的标点或解释行。chunks 按 selected 原文排列，不得改动或遗漏单词、大小写、标点，不得重叠。每块通常 1 到 7 词。保留缩写和完形填空的数字，不补关系词或填空答案。成分限谓语、主语、宾语、定语、状语、表语、补语、连接、其他。分析序号是 1 到块数的整数排列，先找主句谓语，再找主语和宾表，最后处理修饰和从句，结合实际句型调整。逐块解释判断依据，指出从句内部主谓、修饰对象、代词指代、熟词语境义、介词、助动词和固定搭配，每个不单译的词也要解释。遇歧义说明不确定。`;
 const translateOnly=translate+`
 仅重新翻译，chunks 已提供英文语块列表。输出 JSON {"translation":"完整中文译文","natural":[[语块位置,"译文原样片段"]],"note":"翻译讲解"}。`;
-function split(text){
- const groups=text.trim().split(/\n+/);
- const segmenter=globalThis.Intl?.Segmenter?new Intl.Segmenter('en',{granularity:'sentence'}):null;
- return groups.flatMap(p=>segmenter?Array.from(segmenter.segment(p),x=>x.segment.trim()):p.split(/(?<=[.?!])\s+/)).filter(Boolean);
-}
+const patchTask=`只讲解 target 中的连续原文，selected 为所在整句，before、after 仅供理解语境。
+输出 JSON {"chunks":[{"en":"原文连续语块","role":"成分","zh":"语境释义","order":1,"reason":"中文理由"}]}。严格依次覆盖 target 中的全部单词，只能照抄，不补词，不输出其他位置。按语法拆分，成分限主语、谓语、宾语、定语、状语、表语、补语、连接、其他。结合位置说明语法、搭配及省译。分析顺序从 1 开始。`;
 function node(tag,text='',cls=''){
  const el=document.createElement(tag);el.textContent=text;el.className=cls;return el;
 }
@@ -43,7 +41,7 @@ function button(label,action,cls){
  const el=node('button',label,cls);el.onclick=action;return el;
 }
 export function initReading(run){
- const passage=$('passage'),sentence=$('sentence'),lesson=$('lesson'),cache=new Map();
+ const passage=$('passage'),sentence=$('sentence'),lesson=$('lesson'),cache=new Map(),failed=new Set();
  const preview=$('articlePreview');
  function removePhoto(){
    if(preview.src)URL.revokeObjectURL(preview.src);
@@ -80,7 +78,7 @@ export function initReading(run){
    lesson.replaceChildren();if(!data)return;
    const c=data.chunks;
    const total=c.length+1,all=stage>c.length,hide=$('hideZh').checked;
-   const color=x=>palette[roles.indexOf(x[1])].value;
+   const color=x=>palette[roles.indexOf(x[1])]?.value||'var(--muted)';
    const flow=node('div','','flex'),chunks=node('div','','chunks');
    const select=n=>{stage=n;draw();};
    const ordered=c.slice().sort((a,b)=>a[3]-b[3]);
@@ -117,8 +115,9 @@ export function initReading(run){
      if(!hide&&data!==demo){
        explain.append(button(data.translation?'重新翻译整句 · 按量计费':'补译整句 · 按量计费',()=>run(async()=>{
          const input=payload(),id=JSON.stringify(input),previous=data;
-         const result=await structured(translateOnly,{...input,chunks:c.map(x=>x[0])});
+         const result=await structured(translateOnly,{...input,chunks:c.map(x=>x[0])},parseReading);
          const next=alignTranslation(result,c.length);
+         if(c.some(x=>x[5]))next.natural=[];
          if(!next.translation)throw Error('未收到完整译文，已保留原有内容。未自动重试。');
          if(data!==previous||id!==JSON.stringify(payload()))return;
          data={...previous,...next};cache.set(id,data);draw();
@@ -127,13 +126,27 @@ export function initReading(run){
    }else{
      const x=ordered[stage-1];
      explain.append(node('b',stage+' · '+x[1]+'　'+x[0]),node('p',x[4]));
+     if(x[5]){
+       explain.append(button('补讲这部分 · 按量计费',()=>run(async()=>{
+         const input=payload(),id=JSON.stringify(input),previous=data,index=c.indexOf(x);
+         const response=await structured(patchTask,{...input,target:x[0],left:c[index-1]?.[0],right:c[index+1]?.[0]},parseReading);
+         const next=repairLesson(previous,index,response);
+         if(data!==previous||id!==JSON.stringify(payload()))return;
+         data=next;cache.set(id,data);draw();
+       }),'plain'));
+     }
    }
    const nav=node('div','','bar');
    const prev=button('上一步',()=>select(Math.max(1,stage-1)),'soft');
    prev.hidden=stage===1;
    nav.append(prev,node('small',stage+' / '+total),button(stage===total?'从头再读':'下一步 →',()=>select(stage===total?1:stage+1)));
    const tips=node('small',(data===demo?'2024 年英语二 Text 3 第 1 段 · 示例讲解':'AI 标注 · 请对照原文核实')+'。从 1 开始看语法。英文下方是语块释义，点「整句译文」看自然中文。');
-   if(data.warning)lesson.append(node('small',data.warning,'warn'));
+   if(data.warning)lesson.append(node('small',data.warning));
+   const pending=c.filter(x=>x[5]);
+   if(pending.length){
+     const jump=button(pending.length+' 处待补讲 · 查看原文',()=>select(pending[0][3]),'soft');
+     lesson.append(jump,node('small','已保留可核对的内容。查看免费，点击补讲才会另行计费。'));
+   }
    lesson.append(tips,flow,chunks,explain,nav);
    const wordBox=node('details');
    wordBox.append(node('summary','逐词追问 · 按语境看词义'));
@@ -164,8 +177,8 @@ export function initReading(run){
    const line=lines[current]||'';
    $('sentenceText').textContent=line;
    data=line===example?demo:cache.get(JSON.stringify(payload()));
-   stage=1;draw();
-   $('analyze').textContent=data?'重新查看分析 · 免费':'分析这句话';
+   stage=data?.chunks.every(x=>x[5])&&data.translation?data.chunks.length+1:1;draw();
+   $('analyze').textContent=data?'重新查看分析 · 免费':failed.has(JSON.stringify(payload()))?'重新分析 · 会再次计费':'分析这句话';
    $('correction').textContent='';
  }
  function parse(){
@@ -182,7 +195,9 @@ export function initReading(run){
    $('reader').querySelector('label[for=sentence]').hidden=!!writing;
    $('translationPractice').open=!!writing;
    $('reader').querySelector('h2').textContent=writing?'作文训练':'逐句精读';
-   parse();
+   if(writing){
+     lines=[];current=0;data=null;draw();$('correction').textContent='';
+   }else parse();
  }
  $('sample').onclick=()=>open(example);
  passage.oninput=()=>{
@@ -202,15 +217,16 @@ export function initReading(run){
      $('analyze').textContent='正在分析句子…';
      let value;
      try{
-       value=alignLesson(await structured(task,input),input.selected);
+       value=alignLesson(await structured(task,input,parseReading),input.selected);
      }catch(e){
+       failed.add(id);
        $('analyze').textContent='重新分析 · 会再次计费';
        throw e;
      }
      if(id!==JSON.stringify(payload()))return;
-     data=value;cache.set(id,data);
+     failed.delete(id);data=value;cache.set(id,data);
    }
-   stage=1;draw();$('analyze').textContent='重新查看分析 · 免费';lesson.scrollIntoView({block:'start'});
+   stage=data.chunks.every(x=>x[5])&&data.translation?data.chunks.length+1:1;draw();$('analyze').textContent='重新查看分析 · 免费';lesson.scrollIntoView({block:'start'});
  });
  $('critique').onclick=()=>run(async()=>{
    const attempt=$('attempt').value.trim();

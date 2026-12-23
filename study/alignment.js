@@ -24,7 +24,10 @@ function tokens(text){
 
 function annotation(row){
  if(Array.isArray(row))return row;
- return [row?.en??row?.text,row?.role,row?.zh??row?.translation,row?.order,row?.reason??row?.explanation];
+ if(nonempty(row))return [row];
+ return [[row?.en,row?.text,row?.english,row?.original,row?.phrase,row?.英文].find(nonempty),
+   row?.role??row?.type??row?.成分,row?.zh??row?.translation??row?.cn??row?.中文,
+   row?.order??row?.step??row?.序号,row?.reason??row?.explanation??row?.explain??row?.理由];
 }
 
 // Allow a quote or opening bracket to stay with the next phrase.
@@ -34,49 +37,100 @@ function boundary(text,prev,next){
  return next.start-(open?.[0].length||0);
 }
 
-export function alignLesson(data,text){
- const source=tokens(text),rows=data?.chunks;
- if(!Array.isArray(rows)||!rows.length||rows.length>240||!source.length)
-   throw Error('AI 没有返回可用的语块。原文已保留，未自动重试。');
- const chunks=[],map=new Map(),warnings=[];
- let cursor=0,offset=0,missingInfo=false;
- for(const [i,row] of rows.entries()){
-   const [en,label,zh,order,reason]=annotation(row);
-   if(!nonempty(en))throw Error('第 '+(i+1)+' 个语块缺少英文，无法对照原文。未自动重试。');
-   const words=tokens(en);
-   if(!words.length)continue;
-   for(const item of words){
-     if(source[cursor]?.word!==item.word){
-       const where=source[cursor]?('“'+text.slice(source[cursor].start,source[cursor].end)+'”附近'):'句末';
-       throw Error('AI 返回的单词与原文在'+where+'不一致。已保留原文，未自动重试。');
+// Keep only whole rows that have the same placement in every optimal alignment.
+// A duplicate "the", missing negative, or extra row cannot shift later explanations.
+function placements(source,rows){
+ const n=source.length,m=rows.length;
+ const matches=[],best=Array.from({length:m+1},()=>new Uint16Array(n+1));
+ for(let i=m-1;i>=0;i--){
+   const words=rows[i].words,k=words.length,hit=matches[i]=new Uint8Array(n);
+   for(let j=n-1;j>=0;j--){
+     let score=Math.max(best[i+1][j],best[i][j+1]);
+     if(k&&j+k<=n&&words.every((w,t)=>w.word===source[j+t].word)){
+       hit[j]=1;score=Math.max(score,k+best[i+1][j+k]);
      }
-     cursor++;
+     best[i][j]=score;
    }
-   const end=cursor===source.length?text.length:boundary(text,source[cursor-1],source[cursor]);
-   const role=roleOf(label);
-   const explanation=nonempty(reason)?reason.trim():'这一块缺少语法说明，可展开下方逐词追问。';
-   const gloss=nonempty(zh)?zh.trim():'未提供对译';
-   if(!nonempty(zh)||!nonempty(reason)||!nonempty(label))missingInfo=true;
+ }
+ let reachable=new Uint8Array(n+1);reachable[0]=1;
+ const spans=[];
+ for(let i=0;i<m;i++){
+   const next=new Uint8Array(n+1),k=rows[i].words.length;
+   let skipped=false,start=-1,ambiguous=false;
+   for(let j=0;j<=n;j++){
+     if(!reachable[j])continue;
+     const score=best[i][j];
+     if(score===best[i][j+1])reachable[j+1]=1;
+     if(score===best[i+1][j]){skipped=true;next[j]=1;}
+     if(matches[i][j]&&score===k+best[i+1][j+k]){
+       if(start>=0)ambiguous=true;
+       start=j;next[j+k]=1;
+     }
+   }
+   if(!skipped&&!ambiguous&&start>=0)spans.push({i,start,end:start+k});
+   reachable=next;
+ }
+ return {spans,matchedWords:best[0][0]};
+}
+
+export function alignLesson(data,text){
+ const source=tokens(text),raw=Array.isArray(data)?data:data?.chunks??data?.phrases??data?.segments;
+ if(!source.length||text.length>1600||raw?.length>320)throw Error('无法核对语块，请检查原文或分句后再分析。');
+ const rows=(Array.isArray(raw)?raw:[]).map(row=>{
+   const [en,label,zh,order,reason]=annotation(row);
+   return {words:nonempty(en)?tokens(en):[],label,zh,order,reason};
+ });
+ const {spans,matchedWords}=placements(source,rows),map=new Map(),chunks=[],warnings=[];
+ if(!matchedWords&&rows.some(row=>row.words.length))
+   throw Error('AI 返回的英文无法与原文可靠对应，未套用讲解。未自动重试。');
+ const cut=i=>i===0?0:i===source.length?text.length:boundary(text,source[i-1],source[i]);
+ const slice=(a,b)=>text.slice(cut(a),cut(b)).trim();
+ let cursor=0;
+ function gap(end){
+   if(cursor<end)chunks.push([slice(cursor,end),'待补讲','暂缺',NaN,'这部分尚未核对成功，已按原文保留。',true]);
+ }
+ for(const {i,start,end} of spans){
+   gap(start);
+   const {label,zh,order,reason}=rows[i],role=roleOf(label);
+   const explanation=nonempty(reason)?reason.trim():'暂无语法说明。';
+   const incomplete=!nonempty(zh)||!nonempty(reason)||!nonempty(label);
    map.set(i+1,chunks.length+1);
-   chunks.push([text.slice(offset,end).trim(),role,gloss,asIndex(order),
-     role==='其他'&&nonempty(label)&&label!=='其他'?label+' · '+explanation:explanation]);
-   offset=end;
+   chunks.push([slice(start,end),role,nonempty(zh)?zh.trim():'未提供对译',asIndex(order),
+     role==='其他'&&nonempty(label)&&label!=='其他'?label+' · '+explanation:explanation,incomplete]);
+   cursor=end;
  }
- if(cursor!==source.length){
-   throw Error('AI 漏掉了原文末尾的“'+text.slice(source[cursor].start).slice(0,45)+'”。未自动重试。');
- }
- if(missingInfo)warnings.push('部分语块缺少对译或说明，已标出。');
- const ordered=chunks.slice();
+ gap(source.length);
+ const translated=alignTranslation(data,rows.length,map);
+ if(!spans.length&&!translated.translation)throw Error('未收到可用的语块或整句译文。已保留原文，未自动重试。');
+ const unmatched=rows.some((r,i)=>r.words.length&&!map.has(i+1));
+ if(unmatched||chunks.length!==spans.length||chunks.some(x=>x[5])||rows.some((r,i)=>!r.words.length&&!nonempty(annotation(raw[i])[0])))translated.natural=[];
+ if(unmatched)warnings.push('部分 AI 片段与原文不符，已跳过。');
+ if(data?.interrupted)warnings.push('返回内容不完整，只展示已收到的完整部分。');
+ const ordered=chunks.filter(x=>x[1]!=='待补讲');
  if(ordered.some(x=>!Number.isFinite(x[3]))||new Set(ordered.map(x=>x[3])).size!==ordered.length){
-   // A broken sequence should not discard correct text. Keep a deterministic
-   // reading order and clearly distinguish it from the model's own guidance.
    const priority=['谓语','主语','宾语','表语','补语'];
    const rank=x=>priority.includes(x[1])?priority.indexOf(x[1]):priority.length;
    ordered.sort((a,b)=>rank(a)-rank(b));
-   warnings.push('分析序号不完整，已按语法成分重新编号。');
+   warnings.push('已按语法成分整理分析顺序。');
  }else ordered.sort((a,b)=>a[3]-b[3]);
+ ordered.push(...chunks.filter(x=>x[1]==='待补讲'));
  ordered.forEach((x,i)=>x[3]=i+1);
- return {chunks,warning:warnings.join(''),...alignTranslation(data,rows.length,map)};
+ return {chunks,unmatched,warning:warnings.join(''),...translated};
+}
+
+// A repair is transactional: never replace existing material with a worse answer.
+export function repairLesson(lesson,index,response){
+ const original=lesson.chunks[index];
+ if(!original?.[5])throw Error('这部分已有完整讲解。');
+ const patch=alignLesson(response,original[0]);
+ if(patch.chunks.some(x=>x[5])||patch.unmatched)
+   throw Error('补讲内容仍不完整，已保留原有结果。未自动重试。');
+ const chunks=lesson.chunks.map(x=>x.slice());
+ const count=patch.chunks.length-1;
+ for(const x of chunks)if(x[3]>original[3])x[3]+=count;
+ for(const x of patch.chunks)x[3]+=original[3]-1;
+ chunks.splice(index,1, ...patch.chunks);
+ return {...lesson,chunks,natural:[],warning:''};
 }
 
 export function alignTranslation(data,count,map){
