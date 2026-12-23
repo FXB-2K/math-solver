@@ -76,20 +76,20 @@ export function alignLesson(data,text){
    warnings.push('分析序号不完整，已按语法成分重新编号。');
  }else ordered.sort((a,b)=>a[3]-b[3]);
  ordered.forEach((x,i)=>x[3]=i+1);
+ return {chunks,warning:warnings.join(''),...alignTranslation(data,rows.length,map)};
+}
 
- // Never fabricate an alignment when the translation references an unknown
- // position. A plain translation is still useful alongside the source chunks.
- const parts=Array.isArray(data.natural)?data.natural.map(p=>Array.isArray(p)?p:[p?.index,p?.text]):[];
- let translation=nonempty(data.natural)?data.natural.trim():nonempty(data.translation)?data.translation.trim():'';
+export function alignTranslation(data,count,map){
+ // A list of valid chunk IDs can still spell a scrambled sentence. Only the
+ // independently written translation determines the text and its order.
+ const translation=nonempty(data?.translation)?data.translation.trim():nonempty(data?.natural)?data.natural.trim():'';
+ const parts=Array.isArray(data?.natural)?data.natural.map(p=>Array.isArray(p)?p:[p?.index,p?.text]):[];
  let natural=[];
- if(parts.length&&parts.every(p=>nonempty(p[1]))){
-   const plain=parts.map(p=>p[1]).join('');
+ if(translation&&parts.length&&parts.every(p=>nonempty(p[1]))&&parts.map(p=>p[1]).join('')===translation){
    const ids=parts.map(p=>asIndex(p[0]));
-   const zeroBased=ids.includes(0)&&ids.every(i=>i>=0&&i<rows.length);
-   const positions=ids.map(i=>map.get(i+(zeroBased?1:0)));
+   const zeroBased=ids.includes(0)&&ids.every(i=>i>=0&&i<count);
+   const positions=ids.map(i=>i+(zeroBased?1:0)).map(i=>map?map.get(i):i>=1&&i<=count?i:null);
    if(positions.every(Boolean))natural=parts.map((p,i)=>[positions[i],p[1]]);
-   else if(!translation)translation=plain;
  }
- if(!natural.length)warnings.push(translation?'译文编号无法对应，已保留无颜色译文。':'缺少完整译文，仍可逐块精读。');
- return {chunks,natural,translation,note:nonempty(data.note)?data.note.trim():'',warning:warnings.join('')};
+ return {natural,translation,note:nonempty(data?.note)?data.note.trim():''};
 }

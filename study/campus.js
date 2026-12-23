@@ -2,7 +2,7 @@
 import {connect,disconnect,stop,readPage,solveQuestions,describeError,usesApiKey} from './teacher.js';
 import {initArchive,finish,lock,notify} from './archive.js';
 import {courses} from './courses.js';
-import {initReading} from './reading.js?v=2';
+import {initReading} from './reading.js?v=3';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
