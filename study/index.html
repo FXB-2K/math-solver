@@ -8,13 +8,14 @@
 <title>在线自习室 · MathSolver</title>
 <link rel="icon" href="../icon-32.png">
 <link rel="stylesheet" href="study.css">
-<script type="module" src="study.js"></script>
+<link rel="stylesheet" href="campus.css">
+<script type="module" src="campus.js"></script>
 </head>
 <body>
 <header>
  <strong><span>∑</span>MathSolver</strong>
  <a id="library" href="../home.html">学习首页 ↗</a>
- <button id="logout" class="plain" hidden>退出并清除</button>
+ <button id="logout" class="plain" hidden>退出并清除密钥</button>
 </header>
 <noscript>请允许浏览器使用 JavaScript 来打开在线自习室。</noscript>
 <main>
@@ -37,7 +38,7 @@
   </svg>
  </div>
  <h1>在线自习室</h1>
- <p>拍下整页试题，自动分题、逐题解答。</p>
+ <p>数学二草稿推演 · 英语二逐句精读 · 政治真题</p>
  <form id="access" autocomplete="off">
   <div class="bar">
    <label for="key">DeepSeek API Key</label>
@@ -52,11 +53,65 @@
  </form>
  <div class="note">
   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 11 3 3 5-5"/></svg>
-  <div>密钥仅在当前页面使用，刷新或退出即清除。浏览器直接连接 DeepSeek，识图和解题费用由你的 API 账户承担。</div>
+  <div>密钥仅在当前页面使用，刷新或退出即清除。浏览器直连 DeepSeek，所有 AI 请求由你的 API 账户付费。查看题库、示例与档案不消耗模型额度。</div>
  </div>
 </section>
 <div id="workspace" hidden>
-<div class="bar heading"><h1>在线自习室</h1><span>DeepSeek Flash</span></div>
+<div class="bar heading"><h1>在线自习室</h1><button class="plain" id="identity">建立或解锁档案</button></div>
+<nav id="subjects" aria-label="学习科目">
+ <button data-tab="math" aria-pressed="true">数学二</button>
+ <button data-tab="english">英语二</button>
+ <button data-tab="politics">政治</button>
+ <button data-tab="mine">我的</button>
+</nav>
+<div id="notice" role="alert" hidden></div>
+<div id="course">
+ <div id="modes">
+  <button class="plain" id="quick" aria-pressed="true">拍照与输入</button>
+  <button class="plain" id="browse">历年真题</button>
+ </div>
+ <section id="bank" hidden>
+  <div class="bar"><h2 id="bankTitle">历年真题</h2><small id="scope">本站公开题库</small></div>
+  <div class="filters">
+   <select id="year" aria-label="真题年份"></select>
+   <input id="find" placeholder="搜索考点或题号" type="search" aria-label="搜索真题">
+  </div>
+  <select id="paper" aria-label="选择题目"></select>
+  <small id="coverage"></small>
+  <details id="frequency" hidden><summary>历年考点统计</summary>
+    <small>按公开题库中完全相同的标签统计，同一题可以包含多项考点。点击标签查看对应原题。频次不能预测未来命题。</small>
+    <div id="frequent" class="flex"></div>
+  </details>
+  <div id="material"></div>
+ </section>
+<div id="photoInput">
+<section id="mathExample">
+ <details>
+  <summary>草稿示例 · 配方时为什么要加 1？</summary>
+  <div class="copy">把 $x^2+y^2\le 2x$ 化成圆的标准形式。</div>
+  <div id="workings">
+   <div class="step"><b>① 两边同时减去 2x</b><div class="copy">$x^2+y^2-2x\le 2x-2x$
+$x^2+y^2-2x\le 0$
+$x^2-2x+y^2\le 0$</div>左右减去同一个数，不等号方向不变。最后只把 −2x 移到 x² 旁边。</div>
+   <div class="step" hidden><b>② 确定要补的常数</b><div class="copy">$(x+a)^2=x^2+2ax+a^2$
+要让一次项是 $-2x$，就要满足 $2a=-2$。
+$a=(-2)\div 2=-1$
+$a^2=(-1)^2=1$</div></div>
+   <div class="step" hidden><b>③ 两边同时加 1</b><div class="copy">$x^2-2x+y^2+1\le 0+1$
+$x^2-2x+1+y^2\le 1$</div></div>
+   <div class="step" hidden><b>④ 乘开验证，再合并</b><div class="copy">$(x-1)(x-1)$
+$=x\cdot x-x\cdot 1-1\cdot x+1\cdot 1$
+$=x^2-x-x+1$
+$=x^2-2x+1$
+所以 $(x-1)^2+y^2\le 1$。</div>这是圆心 (1, 0)、半径 1 的闭圆盘。展开、两边同减 1 再加 2x，就能回到原式。</div>
+   <div class="step" hidden><b>⑤ 自己试一次</b><p>若 $x^2+y^2\le 6x$，移项后两边应加几？</p>
+    <div class="flex" id="miniQuiz"><button class="soft">3</button><button class="soft">6</button><button class="soft">9</button></div>
+    <p id="miniFeedback" role="status"></p>
+   </div>
+  </div>
+  <div class="flex"><button id="nextDraft">下一步 →</button><button id="allDraft" class="plain">展开全部</button></div>
+ </details>
+</section>
 <section id="capture">
 <div class="bar"><h2>拍照识题</h2><small style="margin:0">支持整页多题</small></div>
 <div class="bar" id="photoActions">
@@ -89,14 +144,89 @@
 <div id="mathPreview" hidden></div>
 <math-field id="formula" hidden></math-field>
 </div>
+<div id="depthRow" class="bar">
+ <label for="depth">讲解程度</label>
+ <select id="depth">
+  <option value="answer">只看答案</option><option value="exam">考试步骤</option>
+  <option value="teach" selected>详细教学</option><option value="draft">草稿推演</option>
+ </select>
+</div>
+<div id="reference" hidden></div>
+<button id="match" class="plain">匹配真题 · 本机检索</button>
+<div id="candidates" hidden></div>
 <button id="go" disabled>发送给 DeepSeek 解题</button>
 <small id="hint">仅发送上方文字，按 DeepSeek 的规则计费。每次独立提问。</small>
 </section>
-<div id="activity" role="status" hidden><span>正在处理…</span><button id="cancel" class="plain">停止</button></div>
+</div>
+<section id="reader" hidden>
+ <div class="bar"><h2>逐句精读</h2><button class="plain" id="blankReading">新文章</button><button class="plain" id="sample">体验示例</button></div>
+ <div class="flex">
+  <label class="pick">拍摄文章<input type="file" id="articleCamera" accept="image/*" capture="environment"></label>
+  <label class="pick">从相册选图<input type="file" id="articleFile" accept="image/*"></label>
+ </div>
+ <img id="articlePreview" alt="待识别的英文文章" hidden>
+ <div id="articleActions" hidden>
+  <button id="transcribe">发送图片并识别英文</button>
+  <button class="plain" id="removeArticle">移除</button>
+  <small>将上方照片发给 DeepSeek 识别，按量计费。请先遮住个人信息。</small>
+ </div>
+ <textarea id="passage" rows="4" aria-label="英文原文" placeholder="粘贴英文，或从上方真题中选取一段" maxlength="18000" autocomplete="off"></textarea>
+ <label for="sentence">选择要分析的句子</label>
+ <select id="sentence"></select>
+ <p id="sentenceText" lang="en"></p>
+ <button class="wide" id="analyze">分析这句话</button>
+ <small>仅将所选句子和相邻两句作为语境发送给 DeepSeek，按量计费。示例和本次已分析的同一句可重复查看。</small>
+ <div id="lesson"></div>
+ <details id="paletteBox"><summary>设置字体颜色与提示</summary>
+  <div id="colors" class="flex"></div>
+  <div class="flex"><label><input id="showAll" type="checkbox">全部上色</label><label><input id="hideZh" type="checkbox">隐藏对照译文</label></div>
+  <button id="resetColor" class="plain">恢复默认颜色</button>
+ </details>
+ <details id="translationPractice"><summary>自己翻译或写作 · AI 批改</summary>
+  <textarea id="attempt" rows="4" aria-label="翻译或作文" placeholder="写下你的译文或英语作文"></textarea>
+  <button id="critique">请 AI 批改</button>
+  <small>发送所选英文句子与译文，或所选作文题及习作。按量计费。</small>
+  <div id="correction" class="copy"></div>
+ </details>
+</section>
 <section id="answer" hidden>
  <div class="bar"><h2>DeepSeek 解答</h2><button class="plain" id="back">返回核对题目 ↑</button></div>
  <small id="progress" role="status"></small><div id="result"></div>
 </section>
+</div>
+<div id="mine" hidden>
+ <section id="profileGate">
+  <h2>个人学习档案</h2>
+  <p>临时学习记录只保留到退出或刷新。建立档案可加密保存本次进度、错题和偏好。</p>
+  <form id="profileForm" autocomplete="off">
+   <label>档案名<input id="alias" maxlength="32" autocomplete="off" required placeholder="自己记得的名字"></label>
+   <label>档案密码<input type="password" id="password" minlength="8" maxlength="128" autocomplete="new-password" required placeholder="至少 8 位，不能使用 API Key"></label>
+   <div class="flex"><button id="unlock">解锁档案</button><button class="soft" id="create" type="submit">建立新档案</button></div>
+   <details><summary>从备份导入</summary>
+    <p>填写备份原来的档案名和密码，再选择加密文件。导入不会覆盖同名档案。</p>
+    <input type="file" id="restoreFile" accept=".json">
+    <button id="restore" type="submit">恢复档案</button>
+   </details>
+  </form>
+  <small>档案仅保存在此浏览器。更换设备请手动导入备份。忘记档案名或密码无法恢复。解锁已有档案会替换本次临时记录。</small>
+ </section>
+ <section id="myStats">
+  <div class="bar"><h2 id="owner">临时学习</h2><label>考研年份 <select id="goal" aria-label="考研年份"></select></label></div>
+  <div id="summary"></div>
+  <div class="flex" id="profileActions" hidden><button id="backup" class="soft">导出加密备份</button><button id="switch" class="plain">退出并换人</button></div>
+  <small>只保存题库编号、练习统计、复习日期和设置。照片、自由输入、AI 对话及 API Key 不写入档案。</small>
+ </section>
+ <section>
+  <h2>今日复习</h2><div id="today"></div>
+  <h3>三科练习建议</h3><small>先巩固错题，再做未练习的真题。点击直接进入。</small>
+  <div id="plan"></div>
+  <details><summary>按考点查看练习表现</summary><div id="skills"></div></details>
+  <details open><summary>错题与待巩固</summary><div id="mistakes"></div></details>
+  <details><summary>收藏</summary><div id="favorites"></div></details>
+  <details><summary>最近学习</summary><div id="recent"></div></details>
+ </section>
+</div>
+<div id="activity" role="status" hidden><span>正在处理…</span><button id="cancel" class="plain">停止</button></div>
 <small class="foot">AI 解答仅供参考，请核对题目、公式和计算过程。</small>
 </div>
 </main>

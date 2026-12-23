@@ -83,7 +83,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('math2-v') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -104,6 +104,9 @@ function cacheFirst(req) {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
+  // Study modules change together. Never put API calls or study pages in the offline cache.
+  if (req.url.startsWith(new URL('study/',self.registration.scope).href)
+      || new URL(req.url).origin !== self.location.origin || req.headers.has('authorization')) return;
   if (req.method !== 'GET') return;
 
   // 页面导航：网络优先；断网/失败回落缓存
