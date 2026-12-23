@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://api.deepseek.com https://no-worries-study.1024708333.workers.dev https://fxb-2k.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; script-src 'self'; font-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://api.deepseek.com https://no-worries-study.1024708333.workers.dev https://no-worries-fxb2k.pages.dev https://fxb-2k.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; script-src 'self'; font-src 'self' data:">
 <meta name="theme-color" content="#081b28">
 <title>在线自习室 · No worries</title>
 <link rel="icon" href="nw.png">
 <link rel="stylesheet" href="study.css">
 <link rel="stylesheet" href="campus.css">
-<script type="module" src="campus.js?v=nw1"></script>
+<script type="module" src="campus.js?v=nw3"></script>
 <link rel="stylesheet" href="studio.css?v=1">
-<link rel="stylesheet" href="nw.css">
+<link rel="stylesheet" href="nw.css?v=3">
 </head>
 <body class="welcome">
 <div class="panorama" aria-hidden="true"></div>
@@ -43,13 +43,16 @@
  <form id="account" autocomplete="off">
   <label>账号<input id="username" maxlength="32" required autocomplete="username" placeholder="你的账号"></label>
   <label>密码<input id="passcode" type="password" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="至少 8 位独立密码"></label>
-  <div id="signup" hidden><label>一次性邀请码<input id="invite" maxlength="32" placeholder="向管理员领取"></label>
+  <div id="signup" hidden><label>一次性邀请码<input id="invite" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 32 位邀请码"></label>
   <small>最多 10 人。账号名、登录时间和加密档案保存在云端，密码丢失无法找回。可在「我的」另行选择分享学习动态。</small></div>
   <p id="authError" role="alert"></p>
   <button id="signIn" class="wide">登录</button>
-  <div class="bar"><button id="join" type="button" class="plain">注册账号</button><button id="offline" type="button" class="plain">离线解锁</button></div>
+  <div class="bar"><button id="join" type="button" class="plain">注册账号</button><button id="offline" type="button" class="plain">离线解锁</button><button id="testCloud" type="button" class="plain">检测连接</button></div>
+  <small id="cloudReport" role="status"></small>
+  <button type="button" id="localEntry" class="soft wide">打开或创建本机档案</button>
+  <small>本机档案可离线学习，记录只保存在此设备，与云端账号分开。</small>
  </form>
- <details id="guest"><summary>临时使用或打开旧档案</summary>
+ <details id="guest"><summary>临时使用 DeepSeek</summary>
  <form id="access" autocomplete="off">
   <div class="bar">
    <label for="key">DeepSeek API Key</label>
@@ -249,7 +252,7 @@ $=x^2-2x+1$
    <small>可随时关闭并删除以上动态。不会分享私人题目正文或照片。</small>
    <button class="plain" id="deleteAccount">注销云端账号</button>
   </div>
-  <div class="bar"><small>No worries · 1.0.1</small><button class="plain" id="updates">检查更新</button></div>
+  <div class="bar"><small>No worries · 1.0.2</small><button class="plain" id="updates">检查更新</button></div>
   <small id="updateInfo" role="status"></small>
   <div class="flex" id="profileActions" hidden><button id="backup" class="soft">导出加密备份</button><button id="switch" class="plain">退出并换人</button></div>
   <small>加密保存练习记录、识别文字、已完成的答案与精读。原图和 API Key 不进入档案。</small>

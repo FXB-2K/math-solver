@@ -5,6 +5,11 @@
 #account input::placeholder{color:#a7bdca}
 #account #authError{color:#ffbcb4;font-size:14px;margin:7px 0}
 #signIn{background:var(--gold);color:#122837;margin:5px 0}
+#account .bar{flex-wrap:wrap;gap:4px}
+#account .plain{padding:6px 3px;font-size:14px}
+#account #cloudReport{color:#a7e9dc;white-space:pre-line}
+#cloudReport:empty{display:none}
+#account #localEntry{margin:9px 0 3px;background:#214154;color:#dff9f2}
 #guest{font-size:14px;margin-top:6px}
 #guest summary{cursor:pointer;color:#c5d6dd}
 #login .note{padding-top:12px;margin-top:12px}

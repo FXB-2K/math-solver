@@ -1,9 +1,10 @@
-import {historyUI,reused} from './journal.js';
+import {historyUI,reused} from './journal.js?v=3';
+import {diagnose} from './cloud.js?v=3';
 
-import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw1';
-import {initArchive,finish,lock,notify,account} from './archive.js?v=nw1';
-import {courses} from './courses.js?v=nw1';
-import {initReading} from './reading.js?v=nw1';
+import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw3';
+import {initArchive,finish,lock,notify,account} from './archive.js?v=nw3';
+import {courses} from './courses.js?v=nw3';
+import {initReading} from './reading.js?v=nw3';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -74,13 +75,18 @@ function enter(){
 $('join').onclick=()=>{
  const signup=$('signup');signup.hidden=!signup.hidden;
  $('invite').required=!signup.hidden;
+ $('passcode').autocomplete=signup.hidden?'current-password':'new-password';
+ $('offline').hidden=!signup.hidden;
+ $('authError').textContent='';
  $('signIn').textContent=signup.hidden?'登录':'创建账号并进入';
  $('join').textContent=signup.hidden?'注册账号':'返回登录';
 };
 async function sign(action){
  if($('signIn').disabled)return;
  const buttons=Array.from($('account').querySelectorAll('button')).concat($('connect'));
- buttons.forEach(b=>b.disabled=true);$('authError').textContent='正在解锁…';
+ buttons.forEach(b=>b.disabled=true);
+ $('cloudReport').textContent='';
+ $('authError').textContent=action==='offline'?'正在解锁…':action==='register'?'正在连接云端并创建账号…':'正在连接云端并登录…';
  try{
    await account(action,$('username').value,$('passcode').value,$('invite').value,false);
    $('account').reset();$('authError').textContent='';enter();syncGoal();reading.reset();
@@ -89,6 +95,16 @@ async function sign(action){
 }
 $('account').onsubmit=e=>{e.preventDefault();sign($('signup').hidden?'login':'register');};
 $('offline').onclick=()=>sign('offline');
+$('testCloud').onclick=async()=>{
+ $('testCloud').disabled=true;
+ $('cloudReport').textContent='正在检测两条线路，不会提交账号信息…';
+ try{$('cloudReport').textContent=await diagnose();}
+ finally{$('testCloud').disabled=$('signIn').disabled;}
+};
+$('localEntry').onclick=()=>{
+ $('account').reset();hideKey();enter();bank.visit('mine','quick');
+ $('profileGate').scrollIntoView({block:'start'});
+};
 $('setKey').onclick=()=>{$('keyPane').showModal();credential.focus();};
 $('keyClose').onclick=()=>$('keyPane').close();
 $('keyPane').onclose=()=>{hideKey();$('error').textContent='';};
@@ -98,8 +114,8 @@ $('updates').onclick=async()=>{
   const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
   if(!res.ok)throw Error();
   const latest=await res.json();
-  const current=window.NoWorries?.versionCode?.()||2;
-  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.0.1';
+  const current=window.NoWorries?.versionCode?.()||3;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.0.2';
   if(latest.code>current){
     const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
     a.textContent='下载安卓更新';out.append(a);
@@ -132,7 +148,7 @@ $('logout').onclick=async()=>{
  location.replace(location.pathname);
 };
 window.addEventListener('keyexpired',()=>{
- if(!$('cloudTools').hidden){
+ if(!$('cloudTools').hidden||!$('profileActions').hidden){
    hideKey();$('setKey').textContent='重新连接 DeepSeek';$('keyPane').showModal();$('error').textContent='密钥已失效，请重新验证。';return;
  }
  workspace.hidden=true;hideKey();

@@ -1,4 +1,4 @@
-import {request} from './cloud.js';
+import {request} from './cloud.js?v=3';
 const $=id=>document.getElementById(id);
 let secret='';
 if(window.top!==window.self)throw Error('请直接打开管理中心');

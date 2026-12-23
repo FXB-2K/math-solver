@@ -1,4 +1,4 @@
-import {lookup,store,describe,subject,reused,fingerprint} from './journal.js';
+import {lookup,store,describe,subject,reused,fingerprint} from './journal.js?v=3';
 // Credentials are scoped to this document. Only the official API receives them.
 const base='https://api.deepseek.com/v1/';
 const model='deepseek-flash';

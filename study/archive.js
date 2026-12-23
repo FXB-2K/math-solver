@@ -1,4 +1,4 @@
-import {request,proof} from './cloud.js';
+import {request,proof} from './cloud.js?v=3';
 // Local, encrypted learning records. The API credential never enters this module.
 const $=id=>document.getElementById(id);
 const utf8=new TextEncoder(),decoder=new TextDecoder();
@@ -127,6 +127,10 @@ export async function account(action,name,password,invite,consent){
  if(!name||name.length>32||password.trim().length<8||/^sk-/i.test(name)||/^sk-/i.test(password))throw Error('请填写账号和至少 8 位独立密码，不要输入 API Key。');
  const id='nw.cloud.1.'+encode(await crypto.subtle.digest('SHA-256',utf8.encode(name)));
  const current=localStorage.getItem(id),dirty=localStorage.getItem(id+'.dirty');
+ if(action==='register'){
+   invite=invite.trim().toLowerCase();
+   if(!/^[a-f0-9]{32}$/.test(invite))throw Error('请完整粘贴管理员生成的 32 位一次性邀请码。');
+ }
  const offline=action==='offline',token=offline?'':await proof(name,password);
  let raw=current,rev=Number(localStorage.getItem(id+'.rev')),data=blank(),salt=random(16),key;
  if(action==='register'){
@@ -136,7 +140,12 @@ export async function account(action,name,password,invite,consent){
    ({rev}=await request('/register',token,{name,invite:invite.trim(),consent,box:raw}));
  }else{
    if(!offline){
-     const remote=await request('/login',token,{name});
+     let remote;
+     try{remote=await request('/login',token,{name});}
+     catch(e){
+       if(current&&/连接|超时|响应/.test(e.message))throw Error(e.message+' 本机已有此账号的记录，可离线解锁。');
+       throw e;
+     }
      consent=!!remote.consent;
      if(dirty&&current&&rev!==remote.rev&&remote.box!==current){
        if(!confirm('本机和云端都有未合并的修改。确定使用云端版本覆盖本机吗？取消后可离线解锁并导出备份。'))throw Error('已取消覆盖，本机记录保留。');
