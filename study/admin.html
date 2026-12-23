@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://no-worries-study.1024708333.workers.dev; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'">
+<title>No worries · 管理中心</title><link rel="stylesheet" href="study.css"><link rel="stylesheet" href="campus.css"><link rel="stylesheet" href="studio.css?v=1">
+<style>main,body>header{max-width:900px}input,select{max-width:100%;font:inherit;border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:10px;padding:11px;width:100%;margin:8px 0}#dashboard>section{padding:22px}#message{color:var(--err)}#code{user-select:all;overflow-wrap:anywhere;color:var(--ink)}.entryRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.entryRow small{margin:0}#loginAdmin{max-width:470px;margin:36px auto}#activityLog{max-height:380px;overflow:auto}.heading{border-radius:18px;margin-bottom:18px}</style>
+<script type="module" src="admin.js"></script></head>
+<body><header><strong class="wordmark">No worries</strong><a href="./">返回自习室 ↗</a></header>
+<main><div class="heading"><div class="eyebrow">NO WORRIES</div><h1>管理中心</h1></div>
+<p id="message" role="alert"></p>
+<section id="loginAdmin"><form id="sign" autocomplete="off"><label>管理员密钥<input id="secret" type="password" autocomplete="off" required maxlength="64"></label><button class="wide">进入后台</button></form><small>管理员密钥与 DeepSeek API Key 相互独立。刷新后需重新登录。</small></section>
+<div id="dashboard" hidden>
+<section><div class="bar"><h2 id="total"></h2><button id="refresh" class="plain">刷新</button><button id="leave" class="plain">退出</button></div>
+<div id="users"></div><div class="flex"><button id="invite">生成邀请码</button><small>一次有效，24 小时后过期</small></div><div id="code"></div></section>
+<section><h2>近期学习动态</h2><small>仅显示主动开启分享的成员近 30 天内的最近 120 条动态。关闭分享会清除已上传动态。</small><div id="activityLog"></div></section>
+<section><h2>共享解析</h2><small>仅发布已核对且有权分享的内容，所有云端成员均可查看。发布到同一题将替换旧版。</small>
+<form id="publish"><select id="subject"><option value="math">数学二</option><option value="politics">政治</option><option value="english">英语二</option></select>
+<select id="paper" required></select><input id="label" maxlength="100" placeholder="解析标题" required><textarea id="solution" rows="6" placeholder="填写审核后的解答" maxlength="60000" required></textarea>
+<button>发布解析</button></form><div id="shared"></div></section></div></main></body></html>

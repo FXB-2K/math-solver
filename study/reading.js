@@ -1,6 +1,7 @@
-import {structured,solveQuestions,readPage} from './teacher.js?v=4';
+import {store,lookup,reused} from './journal.js';
+import {structured,solveQuestions,readPage} from './teacher.js?v=nw1';
 import {split,parseReading} from './reading-input.js?v=4';
-import {state,save,notify} from './archive.js';
+import {state,save,notify} from './archive.js?v=nw1';
 import {alignLesson,alignTranslation,repairLesson,roles} from './alignment.js?v=4';
 
 const $=id=>document.getElementById(id);
@@ -120,7 +121,7 @@ export function initReading(run){
          if(c.some(x=>x[5]))next.natural=[];
          if(!next.translation)throw Error('未收到完整译文，已保留原有内容。未自动重试。');
          if(data!==previous||id!==JSON.stringify(payload()))return;
-         data={...previous,...next};cache.set(id,data);draw();
+         data={...previous,...next};remember(id,data);draw();
        }),'plain'));
      }
    }else{
@@ -132,7 +133,7 @@ export function initReading(run){
          const response=await structured(patchTask,{...input,target:x[0],left:c[index-1]?.[0],right:c[index+1]?.[0]},parseReading);
          const next=repairLesson(previous,index,response);
          if(data!==previous||id!==JSON.stringify(payload()))return;
-         data=next;cache.set(id,data);draw();
+         data=next;remember(id,data);draw();
        }),'plain'));
      }
    }
@@ -171,6 +172,10 @@ export function initReading(run){
    lesson.append(wordBox);
  }
  const payload=()=>({selected:lines[current],before:(lines[current-1]||'').slice(-1200),after:(lines[current+1]||'').slice(0,1200)});
+ function remember(id,value){
+   store({id:'lesson:'+id,kind:'lesson',subject:'english',label:'逐句精读',title:lines[current],lesson:value,
+     text:[value.translation,...value.chunks.map(x=>x[0]+' · '+x[1]+' · '+x[2]+'\n'+x[4]),value.note].join('\n')});
+ }
  const attempts=new Map();
  function hasDraft(){
    return !!$('attempt').value.trim()||Array.from(attempts).some(([i,value])=>i!==current&&value.trim());
@@ -183,7 +188,7 @@ export function initReading(run){
    $('attempt').value=attempts.get(current)||'';
    const line=lines[current]||'';
    $('sentenceText').textContent=line;
-   data=line===example?demo:cache.get(JSON.stringify(payload()));
+   data=line===example?demo:lookup('lesson:'+JSON.stringify(payload()))?.lesson;
    stage=data?.chunks.every(x=>x[5])&&data.translation?data.chunks.length+1:1;draw();
    $('analyze').textContent=data?'重新查看分析 · 免费':failed.has(JSON.stringify(payload()))?'重新分析 · 会再次计费':'分析这句话';
    $('correction').textContent='';
@@ -241,6 +246,9 @@ export function initReading(run){
    if(!lines[current])throw Error('请先粘贴英文或选取一段真题。');
    if(lines[current].length>1600)throw Error('这段超过 1600 字，请分句后再分析。');
    const input=payload(),id=JSON.stringify(input);
+   if(data&&data!==demo){
+     const row=lookup('lesson:'+id);if(row)reused(row);
+   }
    if(!data){
      $('analyze').textContent='正在分析句子…';
      let value;
@@ -252,7 +260,7 @@ export function initReading(run){
        throw e;
      }
      if(id!==JSON.stringify(payload()))return;
-     failed.delete(id);data=value;cache.set(id,data);
+     failed.delete(id);data=value;remember(id,data);
    }
    stage=data.chunks.every(x=>x[5])&&data.translation?data.chunks.length+1:1;draw();$('analyze').textContent='重新查看分析 · 免费';lesson.scrollIntoView({block:'start'});
  });
@@ -270,5 +278,14 @@ export function initReading(run){
  $('resetColor').onclick=()=>{state.colors=[];save();reset();};
  $('hideZh').onchange=$('showAll').onchange=draw;
  choose();
- return {open,reset};
+ function restore(row){
+   const context=JSON.parse(row.id.slice(7));
+   if(hasDraft()&&!confirm('打开历史会替换当前习作，继续吗？'))return false;
+   attempts.clear();$('attempt').value='';open(context.selected);
+   lines=[context.before,context.selected,context.after].filter(Boolean);
+   passage.value=lines.join('\n');
+   sentence.replaceChildren(...lines.map((s,i)=>new Option((i+1)+' / '+lines.length+'　'+s.slice(0,75),i)));
+   sentence.selectedIndex=context.before?1:0;choose();return true;
+ }
+ return {open,reset,restore};
 }

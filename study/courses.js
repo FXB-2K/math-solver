@@ -1,5 +1,6 @@
-import {state,mark,notify} from './archive.js';
-import {solveQuestions,structured} from './teacher.js?v=4';
+import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw1';
+import {solveQuestions,structured} from './teacher.js?v=nw1';
+import {fingerprint,lookup,reused,store} from './journal.js';
 
 const $=id=>document.getElementById(id);
 const subjects={math:'数学二',english:'英语二',politics:'政治'};
@@ -141,7 +142,7 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
    return indexes[s];
  }
  async function visit(s,m,target){
-   sub=s;mode=m;notify();nav();
+   sub=s;mode=m;notify();nav();logEvent(s+':'+m);
    if((s==='math'||s==='politics')&&!bank()){
      if(s!==lastInput){detach();$('match').disabled=$('go').disabled||(!$('batch').hidden&&$('questions').querySelectorAll('input:checked').length!==1);}
      lastInput=s;
@@ -211,6 +212,15 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
      material.append(el('h3',source),el('small',q.title+' · '+q.pts+' 分'));
      const tools=studyControls(id);
      material.append(tools.row);
+     logEvent(id);
+     if(!$('cloudTools').hidden&&!$('syncNow').disabled){
+       const shared=el('div');material.append(shared);
+       cloudCall('/shared',{id}).then(async data=>{
+         if(!data.solution||token!==serial)return;
+         shared.append(details('共享解析 · '+data.label+' · 查看免费',data.solution));
+         await typeset(shared);
+       }).catch(()=>{});
+     }
      if(s==='english')english(q,id,source);
      else question(q,id,source,tools);
      if(target&&target.split(':').length===4){
@@ -255,7 +265,7 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
        if(extra.dataset.ready){extra.hidden=!extra.hidden;return;}
        extra.textContent='';
        await solveQuestions(JSON.stringify({来源:source,题目:stem,前一步:steps[i-1],本步:step}),0,part=>extra.append(part),
-         {instruction:subject==='math'?'仅解释本步。列出所用公式和成立条件，再像写草稿一样逐行代入，每行只变形一次，写明中间算术并验算。发现错误请指出。':'解释本条考点与题干的对应关系，区分史实与推断，不编造出处。'});
+         {source,label:'第 '+(i+1)+' 步 · '+(subject==='math'?'草稿':'考点'),instruction:subject==='math'?'仅解释本步。列出所用公式和成立条件，再像写草稿一样逐行代入，每行只做一次变形并验算。发现错误请指出。':'解释本条考点与题干的对应关系，区分史实与推断，不编造出处。'});
        extra.dataset.ready='yes';await typeset(extra);
      }),'plain');
      line.append(expand,extra);notes.append(line);
@@ -265,8 +275,11 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
    if(q.kp?.length)notes.append(details('题库整理的答题要点 · 非官方评分标准',q.kp.map(k=>k[0]).join('\n')));
    const generated=el('div');
    actions.append(button('AI 举一反三',()=>run(async()=>{
-     const quiz=await structured('参考题干和题库解析，原创一道同考点单选练习，确保仅一项正确。不要复制题干或冒充真题。输出 {"stem":"题干","options":["选项内容","选项内容","选项内容","选项内容"],"answer":"B","why":"详细理由"}。数学公式用 $...$。',reference);
+     const quizId=await fingerprint(['quiz',id,reference]),cached=lookup(quizId);
+     const quiz=cached?.quiz||await structured('参考题干和题库解析，原创一道同考点单选练习，确保仅一项正确。不要复制题干或冒充真题。输出 {"stem":"题干","options":["选项内容","选项内容","选项内容","选项内容"],"answer":"B","why":"详细理由"}。数学公式用 $...$。',reference);
      if(!quiz||!quiz.stem||!Array.isArray(quiz.options)||quiz.options.length!==4||! /^[A-D]$/.test(quiz.answer)||!quiz.why)throw Error('生成题格式不完整，请重试。');
+     if(cached)reused(cached);
+     else store({id:quizId,subject,source,kind:'quiz',label:'举一反三',title:quiz.stem,quiz,text:quiz.options.map((v,i)=>'ABCD'[i]+' '+v).join('\n')+'\n参考答案 '+quiz.answer+'\n'+quiz.why});
      clearMath(generated);generated.replaceChildren(el('h3','AI 原创练习 · 请核对'),el('div',quiz.stem,'copy'),
        exercise('',quiz.options.map((x,i)=>['ABCD'[i],x]),quiz.answer,quiz.why,()=>typeset(generated)));
      await typeset(generated);generated.scrollIntoView({block:'nearest'});
@@ -386,5 +399,5 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
  $('browse').onclick=()=>visit(sub,'browse');
  find.oninput=year.onchange=()=>filter();
  paper.onchange=()=>display();
- return {refresh,match,subject:()=>sub};
+ return {refresh,match,visit,subject:()=>sub};
 }

@@ -1,3 +1,4 @@
+import {request,proof} from './cloud.js';
 // Local, encrypted learning records. The API credential never enters this module.
 const $=id=>document.getElementById(id);
 const utf8=new TextEncoder(),decoder=new TextDecoder();
@@ -11,7 +12,7 @@ function encode(buffer){
 function decode(value){
  return Uint8Array.from(atob(value),c=>c.charCodeAt(0));
 }
-const blank=()=>({goal:2028,depth:'teach',colors:[],records:{}});
+const blank=()=>({goal:2028,depth:'teach',colors:[],records:{},history:[]});
 export const state=blank();
 let profile=null,queue=Promise.resolve();
 export function notify(message=''){
@@ -31,7 +32,7 @@ function checked(data){
      correct:Number.isSafeInteger(r.correct)?r.correct:0,
      due:Number.isSafeInteger(r.due)?r.due:0};
  }
- return {goal:data.goal,depth:data.depth,colors:data.colors,records};
+ return {goal:data.goal,depth:data.depth,colors:data.colors,records,history:Array.isArray(data.history)?data.history.filter(h=>h&&typeof h.title==='string'&&typeof h.id==='string'&&typeof h.text==='string'&&Number.isSafeInteger(h.time)):[]};
 }
 async function derive(secret,salt){
  const material=await crypto.subtle.importKey('raw',utf8.encode(secret),'PBKDF2',false,['deriveKey']);
@@ -49,9 +50,15 @@ async function write(p,data){
    if(p!==profile)return;
    if(localStorage.getItem(p.id)!==p.last)throw Error('档案已在其他页面修改。请导出当前备份，再重新登录。');
    localStorage.setItem(p.id,raw);p.last=raw;
+   if(p.cloud)localStorage.setItem(p.id+'.dirty','1');
  };
  if(navigator.locks)await navigator.locks.request(p.id,commit);
  else commit();
+ if(p===profile&&p.cloud){
+   clearTimeout(p.timer);
+   p.timer=setTimeout(()=>sync(p),900);
+   $('syncStatus').textContent=p.token?'已保存在本机，正在等待同步':'离线保存中，联网登录后可同步';
+ }
 }
 export function save(){
  if(!profile)return;
@@ -63,11 +70,15 @@ export function save(){
 }
 export async function finish(){
  await queue;
+ if(profile?.cloud&&profile.token&&localStorage.getItem(profile.id+'.dirty')){
+   await sync(profile);
+   if(localStorage.getItem(profile.id+'.dirty')&&!confirm('仍有未同步的记录，已保留在本机。继续退出吗？'))return false;
+ }
  if(profile?.failed&&!confirm('部分进度未保存，仍然退出吗？建议先导出备份。'))return false;
  return true;
 }
 export function lock(){
- profile=null;Object.assign(state,blank());
+ clearTimeout(profile?.timer);profile=null;Object.assign(state,blank());
  $('password').value=$('alias').value=$('restoreFile').value='';
 }
 export function mark(id,action){
@@ -83,19 +94,110 @@ export function mark(id,action){
  if(action==='miss'||action==='review'){r.wrong=true;r.due=Date.now();}
  save();
 }
+export function hasProfile(){return !!profile;}
+export function cloudCall(path,body={}){
+ const p=profile;
+ if(!p?.token)return Promise.reject(Error('请先登录云端账号。'));
+ return request(path,p.token,{...body,name:p.name});
+}
+export function logEvent(action){
+ if(profile?.consent&&profile.token)cloudCall('/event',{action}).catch(()=>{});
+}
+async function sync(p){
+ if(!p?.token||p!==profile)return;
+ clearTimeout(p.timer);
+ if(p.syncing){await p.syncing;if(p!==profile||!localStorage.getItem(p.id+'.dirty'))return;}
+ const raw=p.last;
+ if(!raw||!localStorage.getItem(p.id+'.dirty'))return;
+ p.syncing=(async()=>{
+   try{
+    const {rev}=await request('/sync',p.token,{name:p.name,rev:p.rev,box:raw});
+    p.rev=rev;
+    if(localStorage.getItem(p.id)===p.last){
+      localStorage.setItem(p.id+'.rev',String(rev));
+      if(p.last===raw)localStorage.removeItem(p.id+'.dirty');
+    }
+    if(profile===p)$('syncStatus').textContent='已同步 · '+new Date().toLocaleTimeString();
+   }catch(e){if(profile===p)$('syncStatus').textContent='本机已保存。'+e.message;}
+ })();
+ await p.syncing;p.syncing=null;
+}
+export async function account(action,name,password,invite,consent){
+ name=name.trim().normalize('NFC');
+ if(!name||name.length>32||password.trim().length<8||/^sk-/i.test(name)||/^sk-/i.test(password))throw Error('请填写账号和至少 8 位独立密码，不要输入 API Key。');
+ const id='nw.cloud.1.'+encode(await crypto.subtle.digest('SHA-256',utf8.encode(name)));
+ const current=localStorage.getItem(id),dirty=localStorage.getItem(id+'.dirty');
+ const offline=action==='offline',token=offline?'':await proof(name,password);
+ let raw=current,rev=Number(localStorage.getItem(id+'.rev')),data=blank(),salt=random(16),key;
+ if(action==='register'){
+   if(current)throw Error('本机已有同名账号，请直接登录。');
+   key=await derive(password,salt);
+   raw=await seal({key,id,salt},data);
+   ({rev}=await request('/register',token,{name,invite:invite.trim(),consent,box:raw}));
+ }else{
+   if(!offline){
+     const remote=await request('/login',token,{name});
+     consent=!!remote.consent;
+     if(dirty&&current&&rev!==remote.rev&&remote.box!==current){
+       if(!confirm('本机和云端都有未合并的修改。确定使用云端版本覆盖本机吗？取消后可离线解锁并导出备份。'))throw Error('已取消覆盖，本机记录保留。');
+       raw=remote.box;
+     }else if(!dirty||!current)raw=remote.box;
+     rev=remote.rev;
+   }else if(!raw)throw Error('这台设备还没有此账号的离线记录，请先联网登录一次。');
+   try{
+     const box=JSON.parse(raw);salt=decode(box.salt);key=await derive(password,salt);
+     data=checked(JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(box.iv),additionalData:utf8.encode(id)},key,decode(box.data)))));
+   }catch{throw Error('档案解锁失败，请核对账号和密码。');}
+ }
+ localStorage.setItem(id,raw);localStorage.setItem(id+'.rev',String(rev));
+ if(raw!==current)localStorage.removeItem(id+'.dirty');
+ profile={cloud:true,id,key,salt,last:raw,name,token,rev,consent:!offline&&consent};
+ Object.assign(state,data);
+ $('identity').textContent=name+' · 我的';$('owner').textContent=name;
+ $('goal').value=state.goal;$('depth').value=state.depth;
+ $('profileGate').hidden=true;$('profileActions').hidden=false;
+ $('cloudTools').hidden=false;$('consent').checked=profile.consent;
+ $('consent').disabled=$('syncNow').disabled=$('deleteAccount').disabled=offline;
+ $('syncStatus').textContent=offline?'离线解锁 · 记录仅保存在本机':'已连接云端 · 加密同步';
+ if(dirty&&!offline)await sync(profile);
+}
 export function initArchive(redraw,usesApiKey){
  for(let y=2027;y<=2050;y++)$('goal').add(new Option(y,y));
  $('goal').value=state.goal;
  $('goal').onchange=()=>{state.goal=Number($('goal').value);save();};
  $('depth').onchange=()=>{state.depth=$('depth').value;save();};
+ $('syncNow').onclick=async()=>{
+   await queue;
+   if(!profile?.token)return;
+   await sync(profile);
+   if(!localStorage.getItem(profile.id+'.dirty')){
+     try{
+       const remote=await cloudCall('/login');
+       $('syncStatus').textContent=remote.rev===profile.rev?'已与云端一致':'云端有更新，请退出后重新登录。';
+     }catch(e){notify(e.message);}
+   }
+ };
+ $('consent').onchange=async e=>{
+   try{await cloudCall('/consent',{consent:e.target.checked});profile.consent=e.target.checked;}
+   catch(err){e.target.checked=!e.target.checked;notify(err.message);}
+ };
+ $('deleteAccount').onclick=async()=>{
+   if(!confirm('永久删除此云端账号、学习记录和本机副本？其他离线设备上的旧副本需另行清理。'))return;
+   try{
+    await queue;await cloudCall('/delete');
+    for(const suffix of ['','.dirty','.rev'])localStorage.removeItem(profile.id+suffix);
+    lock();location.reload();
+   }catch(e){notify(e.message);}
+ };
  $('switch').onclick=()=>$('logout').click();
  $('backup').onclick=async()=>{
    if(!profile)return;
    try{
-     const content=await seal(profile,checked(state));
+     const content=await seal({...profile,id:profile.id.replace(/^nw\.cloud\.1\./,'ms.study.1.')},checked(state));
+     if(window.NoWorries?.backup){window.NoWorries.backup(content);return;}
      const link=document.createElement('a');
      link.href=URL.createObjectURL(new Blob([content],{type:'application/json'}));
-     link.download='MathSolver-'+new Date().toISOString().slice(0,10)+'.json';link.click();
+     link.download='No-worries-'+new Date().toISOString().slice(0,10)+'.json';link.click();
      setTimeout(()=>URL.revokeObjectURL(link.href),10000);
    }catch{notify('导出失败，请重试。');}
  };

@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://api.deepseek.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; script-src 'self'; font-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' https://api.deepseek.com https://no-worries-study.1024708333.workers.dev https://fxb-2k.github.io; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; script-src 'self'; font-src 'self' data:">
 <meta name="theme-color" content="#081b28">
-<title>在线自习室 · MathSolver</title>
-<link rel="icon" href="../icon-32.png">
+<title>在线自习室 · No worries</title>
+<link rel="icon" href="nw.png">
 <link rel="stylesheet" href="study.css">
 <link rel="stylesheet" href="campus.css">
-<script type="module" src="campus.js?v=studio1"></script>
+<script type="module" src="campus.js?v=nw1"></script>
 <link rel="stylesheet" href="studio.css?v=1">
+<link rel="stylesheet" href="nw.css">
 </head>
 <body class="welcome">
 <div class="panorama" aria-hidden="true"></div>
@@ -19,8 +20,8 @@
  <strong class="wordmark"><svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
  <circle cx="20" cy="20" r="17.5" stroke="currentColor" stroke-width="1.5"/>
  <path d="M3 24 13 12l7 10 7-10 10 12M6 29l7-8 7 9 7-9 7 8" stroke="currentColor" stroke-linejoin="round" stroke-width="2.2"/>
- <path d="m20 6 1.5 4.4L26 12l-4.5 1.5L20 18l-1.5-4.5L14 12l4.5-1.6Z" fill="currentColor"/></svg>MathSolver</strong>
- <a id="library" href="../home.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg> 学习首页</a>
+ <path d="m20 6 1.5 4.4L26 12l-4.5 1.5L20 18l-1.5-4.5L14 12l4.5-1.6Z" fill="currentColor"/></svg>No worries</strong>
+ <a id="library" href="No-worries.apk" download>下载安卓版 ↗</a>
  <div class="tools">
   <button class="plain" id="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg></button>
   <button class="plain" id="identity">建立或解锁档案</button>
@@ -38,7 +39,17 @@
   </div>
  </div>
  <div class="portal">
- <div class="portalHeading"><b>进入自习室</b><small>使用个人密钥连接 DeepSeek</small></div>
+ <div class="portalHeading"><b>进入自习室</b><small>登录后同步历史，回看已存答案免费</small></div>
+ <form id="account" autocomplete="off">
+  <label>账号<input id="username" maxlength="32" required autocomplete="username" placeholder="你的账号"></label>
+  <label>密码<input id="passcode" type="password" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="至少 8 位独立密码"></label>
+  <div id="signup" hidden><label>一次性邀请码<input id="invite" maxlength="32" placeholder="向管理员领取"></label>
+  <small>最多 10 人。账号名、登录时间和加密档案保存在云端，密码丢失无法找回。可在「我的」另行选择分享学习动态。</small></div>
+  <p id="authError" role="alert"></p>
+  <button id="signIn" class="wide">登录</button>
+  <div class="bar"><button id="join" type="button" class="plain">注册账号</button><button id="offline" type="button" class="plain">离线解锁</button></div>
+ </form>
+ <details id="guest"><summary>临时使用或打开旧档案</summary>
  <form id="access" autocomplete="off">
   <div class="bar">
    <label for="key">DeepSeek API Key</label>
@@ -50,7 +61,7 @@
   </div>
   <p id="error" role="alert"></p>
   <button id="connect" type="submit">验证并进入</button>
- </form>
+ </form></details>
  <div class="note">
   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 11 3 3 5-5"/></svg>
   <div>浏览器直连 DeepSeek，密钥在刷新或退出时清除。AI 请求按量计费，浏览题库、示例和档案免费。</div>
@@ -69,6 +80,11 @@
  <button data-tab="politics"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h20L12 3 2 9zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>政治</button>
  <button data-tab="mine"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg>我的</button>
 </nav>
+<div class="bar historybar"><button class="soft" id="historyBtn">学习历史</button><small id="historyStatus" role="status"></small><button class="plain" id="setKey">连接 DeepSeek</button></div>
+<dialog id="historyPane"><div class="bar"><h2>学习历史</h2><button class="plain" id="historyClose">关闭</button></div>
+<div class="filters"><input id="historySearch" type="search" placeholder="搜题目、答案、年份"><select id="historyFilter"><option value="">全部</option><option value="math">数学二</option><option value="english">英语二</option><option value="politics">政治</option></select></div>
+<small id="historyCount"></small><div id="sessions"></div><div id="savedAnswer" hidden></div></dialog>
+<dialog id="keyPane"><div class="bar"><h2>连接 DeepSeek</h2><button id="keyClose" class="plain">关闭</button></div><small>只在生成新内容时需要。密钥仅在本次会话使用，退出即清除。</small><div id="keySlot"></div></dialog>
 <div id="notice" role="alert" hidden></div>
 <div id="course">
  <div id="modes">
@@ -204,7 +220,8 @@ $=x^2-2x+1$
 </section>
 <section id="answer" hidden>
  <div class="bar"><h2>DeepSeek 解答</h2><button class="plain" id="back">返回核对题目 ↑</button></div>
- <small id="progress" role="status"></small><div id="result"></div>
+ <button class="plain" id="regenerate" hidden>重新生成 · 按量计费</button>
+<small id="progress" role="status"></small><div id="result"></div>
 </section>
 </div>
 <div id="mine" hidden>
@@ -226,8 +243,16 @@ $=x^2-2x+1$
  <section id="myStats">
   <div class="bar"><h2 id="owner">临时学习</h2><label>考研年份 <select id="goal" aria-label="考研年份"></select></label></div>
   <div id="summary"></div>
+  <div id="cloudTools" hidden>
+   <small id="syncStatus"></small><button id="syncNow" class="plain">检查同步</button>
+   <label class="opt"><input id="consent" type="checkbox">向管理员分享科目、真题编号、操作类型和时间</label>
+   <small>可随时关闭并删除以上动态。不会分享私人题目正文或照片。</small>
+   <button class="plain" id="deleteAccount">注销云端账号</button>
+  </div>
+  <div class="bar"><small>No worries · 1.0.1</small><button class="plain" id="updates">检查更新</button></div>
+  <small id="updateInfo" role="status"></small>
   <div class="flex" id="profileActions" hidden><button id="backup" class="soft">导出加密备份</button><button id="switch" class="plain">退出并换人</button></div>
-  <small>只保存题库编号、练习统计、复习日期和设置。照片、自由输入、AI 对话及 API Key 不写入档案。</small>
+  <small>加密保存练习记录、识别文字、已完成的答案与精读。原图和 API Key 不进入档案。</small>
  </section>
  <section>
   <h2>今日复习</h2><div id="today"></div>

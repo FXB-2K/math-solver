@@ -1,8 +1,9 @@
+import {historyUI,reused} from './journal.js';
 
-import {connect,disconnect,stop,readPage,solveQuestions,describeError,usesApiKey} from './teacher.js?v=4';
-import {initArchive,finish,lock,notify} from './archive.js';
-import {courses} from './courses.js?v=studio1';
-import {initReading} from './reading.js?v=studio1';
+import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw1';
+import {initArchive,finish,lock,notify,account} from './archive.js?v=nw1';
+import {courses} from './courses.js?v=nw1';
+import {initReading} from './reading.js?v=nw1';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -10,6 +11,7 @@ if(window.self!==window.top||!window.isSecureContext){
  throw Error('Secure top-level browsing context required');
 }
 login.hidden=false;
+if(window.NoWorries)$('library').hidden=true;
 const root=document.documentElement;
 function setTheme(dark){
  root.dataset.theme=dark?'dark':'light';
@@ -22,7 +24,7 @@ $('theme').onclick=()=>{
  reading.reset();
 };
 if(location.hash==='#expired'){
- $('error').textContent='密钥已失效，请重新验证。';history.replaceState(null,'',location.pathname);
+ $('guest').open=true;$('error').textContent='密钥已失效，请重新验证。';history.replaceState(null,'',location.pathname);
 }
 function hideKey(){
  credential.value='';credential.type='password';
@@ -62,6 +64,48 @@ function loadMath(){
    document.head.appendChild(script);
  }
 }
+function enter(){
+ login.hidden=$('library').hidden=true;
+ document.body.classList.remove('welcome');workspace.hidden=$('logout').hidden=false;
+ $('keySlot').append($('access'));
+ $('connect').textContent='验证密钥';
+ loadMath();window.scrollTo(0,0);
+}
+$('join').onclick=()=>{
+ const signup=$('signup');signup.hidden=!signup.hidden;
+ $('invite').required=!signup.hidden;
+ $('signIn').textContent=signup.hidden?'登录':'创建账号并进入';
+ $('join').textContent=signup.hidden?'注册账号':'返回登录';
+};
+async function sign(action){
+ if($('signIn').disabled)return;
+ const buttons=Array.from($('account').querySelectorAll('button')).concat($('connect'));
+ buttons.forEach(b=>b.disabled=true);$('authError').textContent='正在解锁…';
+ try{
+   await account(action,$('username').value,$('passcode').value,$('invite').value,false);
+   $('account').reset();$('authError').textContent='';enter();syncGoal();reading.reset();
+ }catch(e){$('authError').textContent=e.message;}
+ finally{buttons.forEach(b=>b.disabled=false);}
+}
+$('account').onsubmit=e=>{e.preventDefault();sign($('signup').hidden?'login':'register');};
+$('offline').onclick=()=>sign('offline');
+$('setKey').onclick=()=>{$('keyPane').showModal();credential.focus();};
+$('keyClose').onclick=()=>$('keyPane').close();
+$('keyPane').onclose=()=>{hideKey();$('error').textContent='';};
+$('updates').onclick=async()=>{
+ const out=$('updateInfo');out.textContent='正在检查版本…';
+ try{
+  const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
+  if(!res.ok)throw Error();
+  const latest=await res.json();
+  const current=window.NoWorries?.versionCode?.()||2;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.0.1';
+  if(latest.code>current){
+    const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
+    a.textContent='下载安卓更新';out.append(a);
+  }
+ }catch{out.textContent='暂时无法检查更新，请稍后重试。';}
+};
 $('access').onsubmit=async e=>{
  e.preventDefault();
  if($('connect').disabled)return;
@@ -71,15 +115,13 @@ $('access').onsubmit=async e=>{
  try{
    await connect(credential.value.trim());
    hideKey();
-   login.hidden=$('library').hidden=true;
-   document.body.classList.remove('welcome');
-   workspace.hidden=$('logout').hidden=false;
-   loadMath();window.scrollTo(0,0);
+   if(workspace.hidden)enter();
+   $('keyPane').close();$('setKey').textContent='已连接 · 换密钥';
  }catch(e){
    $('error').textContent=describeError(e);
  }finally{
    $('connect').disabled=credential.disabled=$('reveal').disabled=false;
-   $('connect').textContent='验证并进入';
+   $('connect').textContent=workspace.hidden?'验证并进入':'验证密钥';
  }
 };
 $('cancel').onclick=stop;
@@ -90,6 +132,9 @@ $('logout').onclick=async()=>{
  location.replace(location.pathname);
 };
 window.addEventListener('keyexpired',()=>{
+ if(!$('cloudTools').hidden){
+   hideKey();$('setKey').textContent='重新连接 DeepSeek';$('keyPane').showModal();$('error').textContent='密钥已失效，请重新验证。';return;
+ }
  workspace.hidden=true;hideKey();
  finish().finally(()=>{lock();location.replace(location.pathname+'?login#expired');});
 });
@@ -103,6 +148,23 @@ const go=$('go'),read=$('recognize'),statusLine=$('status');
 const solvePage=$('solvePage'),questions=$('questions');
 let busy=false,pending=false,cropping=false,drag=null,working=null,attempted=false,timer;
 let reference='',sourceName='';
+let availability=0;
+function answerOptions(){
+ return {source:sourceName,depth:$('depth').value,reference,instruction:bank.subject()==='politics'?'分析考点，逐项解释选项或列出材料对应的答题要点。将参考答案与推断分开，不编造出处、频率、评分或最新政策。':''};
+}
+function checkSaved(){
+ const version=++availability;
+ if(go.disabled||busy)return;
+ const batch=isBatch(),items=batch?selected():null,question=batch?JSON.stringify(items):input.value.trim();
+ queueMicrotask(async()=>{
+   if(version!==availability||go.disabled||busy)return;
+   const {found}=await savedAnswer(question,items?.length||0,answerOptions());
+   if(found&&version===availability&&!go.disabled){
+     go.textContent='查看已存解答 · 免费';
+     $('hint').textContent='题目、模式和参考资料一致，直接读取历史，不调用 AI。';
+   }
+ });
+}
 const hasImage=()=>!$('photo').hidden;
 const isBatch=()=>!$('batch').hidden;
 $('back').onclick=()=>$('review').scrollIntoView({block:'start'});
@@ -115,7 +177,7 @@ function status(message,error=false){
 }
 function controls(){
  for(const el of document.querySelectorAll('#subjects button,#modes button,#identity,#bank button,#bank select,#find,#reader button,#reader input,#reader textarea,#sentence,#depth,#answer button,#reference button,#candidates button'))el.disabled=busy;
- $('theme').disabled=busy;
+ for(const id of ['theme','historyBtn','regenerate','setKey'])$(id).disabled=busy;
  $('prevSentence').disabled=busy||$('sentence').selectedIndex<=0;
  $('nextSentence').disabled=busy||$('sentence').selectedIndex>=$('sentence').length-1;
  const batch=isBatch(),items=batch?selected():[input.value.trim()];
@@ -140,7 +202,8 @@ function controls(){
  $('hint').textContent=n>limit?'超过 '+limit+' 字，请分批发送。':
   pending?'当前照片待识别。移除照片后可继续发送已有文字。':
   batch&&empty?'请勾选题目并补全空白题干。':
-  reference?'将发送题目及所列真题参考资料，按 DeepSeek 的规则计费。':batch?'仅将勾选的题目文字合并发送一次，按 DeepSeek 的规则计费。':'仅发送上方文字，按 DeepSeek 的规则计费。每次独立提问。';
+  reference?'将发送题目及所列真题参考资料，按 DeepSeek 的规则计费。':batch?'仅将勾选的题目文字合并发送一次，按 DeepSeek 的规则计费。':'优先读取相同题目和模式的历史解答。新解答按量计费。';
+ checkSaved();
 }
 function detach(){
  reference=sourceName='';$('reference').replaceChildren();$('reference').hidden=true;
@@ -426,7 +489,13 @@ function splitSolutions(answer,items,numbers){
  if(missed.length)return '第 '+missed.join('、')+' 道可能漏答，请返回核对后单独勾选发送。';
  return '';
 }
-go.onclick=send;
+go.onclick=()=>send();
+let lastRequest='';
+function requestKey(){return JSON.stringify([bank.subject(),isBatch()?selected():input.value.trim(),reference,$('depth').value]);}
+$('regenerate').onclick=()=>{
+ if(lastRequest!==requestKey()||pending){notify('题目、参考或模式已变，请使用当前题目的解答按钮。');return;}
+ if(confirm('重新生成会调用 DeepSeek 并替换此版本的历史答案，继续吗？'))send(true);
+};
 async function run(job){
  if(busy)return;
  busy=true;controls();notify();
@@ -459,7 +528,7 @@ function renderSteps(node,text,question){
          let value='';
          await solveQuestions(JSON.stringify({题目:question,上一步:i?sections[i-1]:'',指定步骤:s}),0,chunk=>{
            value+=chunk;extra.append(chunk);
-         },{instruction:prompt+'无需重做整题。若发现原解有误请纠正。'});
+         },{label,instruction:prompt+'无需重做整题。若发现原解有误请纠正。'});
          cache.set(label,value);
        }
        extra.textContent=cache.get(label);
@@ -476,7 +545,7 @@ function renderSteps(node,text,question){
    box.append(title,content,choices,extra);node.append(box);
  });
 }
-async function send(){
+async function send(regenerate=false){
  if(go.disabled)return;
  const batch=isBatch(),items=batch?selected():null;
  const numbers=Array.from(questions.querySelectorAll('input'),(box,i)=>box.checked?i+1:0).filter(Boolean);
@@ -490,14 +559,16 @@ async function send(){
  $('answer').scrollIntoView({block:'start'});
  let answer='';
  try{
-   await solveQuestions(question,items?.length||0,part=>{
+   $('regenerate').hidden=true;
+   const hit=await solveQuestions(question,items?.length||0,part=>{
      answer+=part;
      result.append(part);
-   },{depth:$('depth').value,reference,instruction:bank.subject()==='politics'?'分析考点，逐项解释选项或列出材料对应的答题要点。将参考答案与推断分开，不编造出处、频率、评分或最新政策。':''});
+   },{regenerate,...answerOptions()});
    const warning=batch?splitSolutions(answer,items,numbers):'';
    if(!batch)renderSteps(result,answer,question);
    progress.className=warning?'warning':'';
-   progress.textContent=(warning||(batch?'已收到 '+items.length+' 份解答。':'解答完成。'))+(sourceName?'已附参考 · '+sourceName:'')+' 下方追问会发送原题及相关步骤，按次调用。';
+   lastRequest=requestKey();$('regenerate').hidden=false;
+   progress.textContent=(hit?'已复用历史 · 未调用 AI。':'')+(warning||(batch?'已收到 '+items.length+' 份解答。':'解答完成。'))+(sourceName?'已附参考 · '+sourceName:'')+' 下方追问会发送原题及相关步骤，按次调用。';
    await typeset(result).catch(()=>{});
  }catch(e){
    progress.className='warning';
@@ -525,3 +596,28 @@ $('match').onclick=()=>run(()=>bank.match(isBatch()?selected()[0]:input.value.tr
 const syncGoal=()=>{$('goalText').textContent=$('goal').value;};
 initArchive(()=>{syncGoal();reading.reset();bank.refresh();},usesApiKey);
 $('goal').addEventListener('change',syncGoal);
+$('depth').addEventListener('change',controls);
+$('historyPane').addEventListener('close',controls);
+$('subjects').addEventListener('click',controls);
+$('modes').addEventListener('click',controls);
+historyUI({typeset,restore(row){
+ if(busy)return false;
+ if(row.subject==='english'){
+   if(row.kind==='lesson'&&!reading.restore(row))return false;
+   if(row.kind==='photo')reading.open(row.text);
+   bank.visit('english','quick');$('reader').scrollIntoView();reused(row);return true;
+ }
+ if((hasImage()||isBatch()||input.value.trim())&&!confirm('用历史记录替换当前题目和解答吗？'))return false;
+ bank.visit(row.subject,'quick');clearPhoto();detach();showQuestions(row.batch||null);
+ input.value=row.batch?'':row.title;renderInput();
+ if(row.depth)$('depth').value=row.depth;
+ $('answer').hidden=row.kind!=='solve';$('regenerate').hidden=true;
+ clearMath(result);result.replaceChildren();delete $('answer').dataset.subject;
+ if(row.kind==='solve'){
+   $('answer').dataset.subject=row.subject;result.textContent=row.text;
+   if(row.batch)splitSolutions(row.text,row.batch,row.batch.map((_,i)=>i+1));else renderSteps(result,row.text,row.title);
+   $('progress').textContent='已恢复历史解答 · 未调用 AI。'+(row.source?'原参考资料为 '+row.source+'，再次生成前请重新选择参考。':'');
+   typeset(result).catch(()=>{});$('answer').scrollIntoView();
+ }else $('review').scrollIntoView();
+ reused(row);return true;
+}});

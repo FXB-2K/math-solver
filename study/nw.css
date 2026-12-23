@@ -1,0 +1,45 @@
+#login{padding:22px 0 50px}
+#login .portal{padding:clamp(22px,2.5vw,34px)}
+#login .portalHeading{margin-bottom:15px}
+#account input{display:block;width:100%;min-width:0;background:#061727a6;color:white;border:1px solid #afcdd74d;border-radius:11px;font:inherit;font-size:16px;padding:10px 12px;margin:4px 0 13px}
+#account input::placeholder{color:#a7bdca}
+#account #authError{color:#ffbcb4;font-size:14px;margin:7px 0}
+#signIn{background:var(--gold);color:#122837;margin:5px 0}
+#guest{font-size:14px;margin-top:6px}
+#guest summary{cursor:pointer;color:#c5d6dd}
+#login .note{padding-top:12px;margin-top:12px}
+#access{margin-top:12px}
+#keyPane .entry{background:var(--field);border-color:var(--line);color:var(--text)}
+#keyPane #connect{margin-top:8px}
+#keyPane #error,#deleteAccount{color:var(--err)}
+#workspace dialog{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--text);width:min(720px,94vw);max-height:84svh;padding:18px;overflow-wrap:anywhere}
+#workspace #keyPane{width:min(430px,94vw)}
+dialog::backdrop{background:#020f1caa;backdrop-filter:blur(6px)}
+#historySearch{flex:1}
+#sessions .item div{color:var(--text);font-weight:400;margin:5px 0}
+#historyStatus{margin:0;flex:1;text-align:center}
+.historybar{margin-bottom:12px}
+#cloudTools .opt{display:flex;gap:8px;font-size:14px;align-items:center}
+#savedAnswer .copy{white-space:pre-wrap}
+#savedAnswer .copy+.copy{padding:14px;background:var(--field);border-radius:12px}
+#workspace #historyBtn{min-height:40px}
+#profileActions{flex-wrap:wrap}
+@media(max-width:920px){
+ #login{padding:clamp(115px,22svh,235px) 0 28px;gap:18px}
+ .panorama{background-size:auto,auto clamp(417px,61svh,720px)}
+ #login h1{font-size:36px}
+ .opening{text-shadow:0 1px 8px black}
+}
+@media(max-width:640px){
+ #historyStatus{order:3;flex-basis:100%;text-align:left}
+ #historyStatus:empty{display:none}
+ #subjects{position:fixed;inset:auto 0 0;width:100%;z-index:5;margin:0;padding:6px 4px max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--line);border-radius:16px 16px 0 0}
+ #workspace #subjects button{flex-direction:column;gap:2px;font-size:12px}
+ #subjects svg{display:block}
+ #workspace{padding-bottom:66px}
+ #activity{bottom:78px}
+ #notice{top:0}
+ .historybar{margin:10px 0 4px}
+ header .wordmark{white-space:nowrap}
+ html{scroll-padding-top:12px}
+}
