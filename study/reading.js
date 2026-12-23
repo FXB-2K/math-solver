@@ -1,8 +1,8 @@
 import {structured,solveQuestions,readPage} from './teacher.js';
 import {state,save,notify} from './archive.js';
+import {alignLesson,roles} from './alignment.js';
 
 const $=id=>document.getElementById(id);
-const roles=['谓语','主语','宾语','定语','状语','表语','补语','连接','其他'];
 const defaults=matchMedia('(prefers-color-scheme: dark)').matches?
  ['#ff9e95','#66d9ae','#94bfff','#f4cd75','#daacff','#ffb3de','#ffc586','#79ddea','#babfdb']:
  ['#bb3032','#116d4b','#225bbd','#886000','#793ab3','#a82971','#aa470e','#076b78','#53637b'];
@@ -20,19 +20,7 @@ const demo={
  natural:[[2,'要让存在驾驶安全隐患的老年司机不再开车，'],[1,'一大难题'],[3,'是'],[4,'说服他们'],[6,'该'],[7,'交出车钥匙'],[6,'了。']],
  note:'先交代难题的范围，再说难题是什么。that 没有单独的译词，it is time 译成“该……了”，把动作放在中间。'
 };
-const task='按语法成分拆解指定的单句，邻句仅作语境。请给初学者讲解，不翻译邻句。输出 JSON {"chunks":[["原文连续语块","成分","对应译文",分析序号,"中文理由"]],"natural":[[原文语块位置,"自然中文片段"]],"note":"语序与省译说明"}。chunks 按原文排列，不得改动或遗漏单词、大小写、标点，不得重叠。每块通常 1 到 7 词。成分限谓语、主语、宾语、定语、状语、表语、补语、连接、其他。分析序号是 1 到块数的整数排列，先找主句谓语，再找主语和宾表，最后处理修饰和从句，结合实际句型调整。逐块解释判断依据，指出从句内部主谓、修饰对象、代词指代、熟词语境义、介词、助动词和固定搭配，每个不单译的词也要解释。遇歧义说明不确定。natural 按自然中文顺序排列，用 chunks 中位置从1开始关联颜色（不是分析序号），所有片段拼成带标点的完整译文，可略去不单译的块或重复位置。';
-const normalize=s=>s.replace(/[’‘]/g,"'").replace(/[“”]/g,'"').match(/[a-zA-Z0-9]+|[^\s]/gu)?.join('|');
-function validate(data,text){
- const bad=()=>{throw Error('分句或语块与原文没有完整对应，已保留原文。可缩短句子后重试。');};
- const c=data?.chunks,n=data?.natural;
- const str=s=>typeof s==='string'&&s.trim().length>0;
- if(!Array.isArray(c)||!Array.isArray(n)||!c.length||c.length>80||!n.length||!str(data.note))bad();
- const valid=i=>Number.isInteger(i)&&i>=1&&i<=c.length;
- if(c.some(x=>!Array.isArray(x)||!str(x[0])||!roles.includes(x[1])||!str(x[2])||!valid(x[3])||!str(x[4]))||
-    new Set(c.map(x=>x[3])).size!==c.length||normalize(c.map(x=>x[0]).join(' '))!==normalize(text)||
-    n.some(p=>!Array.isArray(p)||!valid(p[0])||!str(p[1])))bad();
- return data;
-}
+const task='只拆解 selected 中的一个句子。before 和 after 仅作语境，不得把其中的单词放进 chunks。请给初学者讲解，不翻译邻句。输出 JSON {"chunks":[["原文连续语块","成分","对应译文",分析序号,"中文理由"]],"natural":[[原文语块位置,"自然中文片段"]],"note":"语序与省译说明"}。chunks 按原文排列，不得改动或遗漏单词、大小写、标点，不得重叠。每块通常 1 到 7 词。保留原文缩写和完形填空的数字，不擅自补入省略的关系词或填空答案。成分限谓语、主语、宾语、定语、状语、表语、补语、连接、其他。分析序号是 1 到块数的整数排列，先找主句谓语，再找主语和宾表，最后处理修饰和从句，结合实际句型调整。逐块解释判断依据，指出从句内部主谓、修饰对象、代词指代、熟词语境义、介词、助动词和固定搭配，每个不单译的词也要解释。遇歧义说明不确定。natural 按自然中文顺序排列，用 chunks 中位置从1开始关联颜色（不是分析序号），如第一个语块的译文写作 [1,"学生"]，所有片段拼成带标点的完整译文，可略去不单译的块或重复位置。';
 function split(text){
  const groups=text.trim().split(/\n+/);
  const segmenter=globalThis.Intl?.Segmenter?new Intl.Segmenter('en',{granularity:'sentence'}):null;
@@ -80,13 +68,14 @@ export function initReading(run){
  });
  function draw(){
    lesson.replaceChildren();if(!data)return;
-   const c=data.chunks,all=stage===c.length+1,hide=$('hideZh').checked;
+   const c=data.chunks,hasTranslation=!!(data.natural.length||data.translation);
+   const total=c.length+Number(hasTranslation),all=stage>c.length,hide=$('hideZh').checked;
    const color=x=>palette[roles.indexOf(x[1])].value;
    const flow=node('div','','flex'),chunks=node('div','','chunks');
    const select=n=>{stage=n;draw();};
    const ordered=c.slice().sort((a,b)=>a[3]-b[3]);
-   for(let i=0;i<=c.length;i++){
-     const b=button(i===c.length?'重排':(i+1)+' '+ordered[i][1],()=>select(i+1),'soft stage');
+   for(let i=0;i<total;i++){
+     const b=button(i===c.length?(data.natural.length?'重排':'译文'):(i+1)+' '+ordered[i][1],()=>select(i+1),'soft stage');
      if(i<c.length)b.style.color=color(ordered[i]);
      if(i+1===stage)b.classList.add('active');
      flow.append(b);
@@ -101,15 +90,16 @@ export function initReading(run){
    }
    const explain=node('div','','guide');
    if(all){
-     explain.append(node('b','中文重排 · '+data.natural.map(([i])=>c[i-1][3]).join(' → ')));
+     explain.append(node('b',data.natural.length?'中文重排 · '+data.natural.map(([i])=>c[i-1][3]).join(' → '):'参考译文'));
      if(!hide){
        const t=node('p');t.id='natural';
        for(const [i,text] of data.natural){
          const sp=node('span',text);sp.style.color=color(c[i-1]);t.append(sp);
        }
+       if(!data.natural.length)t.textContent=data.translation;
        explain.append(t);
      }
-     explain.append(node('p',data.note));
+     if(data.note)explain.append(node('p',data.note));
    }else{
      const x=ordered[stage-1];
      explain.append(node('b',stage+' · '+x[1]+'　'+x[0]),node('p',x[4]));
@@ -117,8 +107,9 @@ export function initReading(run){
    const nav=node('div','','bar');
    const prev=button('上一步',()=>select(Math.max(1,stage-1)),'soft');
    prev.hidden=stage===1;
-   nav.append(prev,node('small',stage+' / '+(c.length+1)),button(all?'从头再读':'下一步 →',()=>select(all?1:stage+1)));
+   nav.append(prev,node('small',stage+' / '+total),button(stage===total?'从头再读':'下一步 →',()=>select(stage===total?1:stage+1)));
    const tips=node('small',(data===demo?'2024 年英语二 Text 3 第 1 段 · 示例讲解':'AI 标注 · 请对照原文核实')+'。从 1 开始，点编号或英文查看解释。');
+   if(data.warning)lesson.append(node('small',data.warning,'warn'));
    lesson.append(tips,flow,chunks,explain,nav);
    const wordBox=node('details');
    wordBox.append(node('summary','逐词追问 · 按语境看词义'));
@@ -144,6 +135,7 @@ export function initReading(run){
  }
  const payload=()=>({selected:lines[current],before:(lines[current-1]||'').slice(-1200),after:(lines[current+1]||'').slice(0,1200)});
  function choose(){
+   notify();
    current=sentence.selectedIndex;
    const line=lines[current]||'';
    $('sentenceText').textContent=line;
@@ -183,7 +175,14 @@ export function initReading(run){
    if(lines[current].length>1600)throw Error('这段超过 1600 字，请分句后再分析。');
    const input=payload(),id=JSON.stringify(input);
    if(!data){
-     const value=validate(await structured(task,input),input.selected);
+     $('analyze').textContent='正在分析句子…';
+     let value;
+     try{
+       value=alignLesson(await structured(task,input),input.selected);
+     }catch(e){
+       $('analyze').textContent='重新分析 · 会再次计费';
+       throw e;
+     }
      if(id!==JSON.stringify(payload()))return;
      data=value;cache.set(id,data);
    }
