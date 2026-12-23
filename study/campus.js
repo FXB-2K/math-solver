@@ -1,8 +1,8 @@
 
 import {connect,disconnect,stop,readPage,solveQuestions,describeError,usesApiKey} from './teacher.js?v=4';
 import {initArchive,finish,lock,notify} from './archive.js';
-import {courses} from './courses.js?v=4';
-import {initReading} from './reading.js?v=4';
+import {courses} from './courses.js?v=studio1';
+import {initReading} from './reading.js?v=studio1';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -10,6 +10,17 @@ if(window.self!==window.top||!window.isSecureContext){
  throw Error('Secure top-level browsing context required');
 }
 login.hidden=false;
+const root=document.documentElement;
+function setTheme(dark){
+ root.dataset.theme=dark?'dark':'light';
+ $('theme').title=dark?'切换到浅色主题':'切换到深色主题';
+ $('theme').setAttribute('aria-label',$('theme').title);
+}
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches);
+$('theme').onclick=()=>{
+ setTheme(root.dataset.theme!=='dark');
+ reading.reset();
+};
 if(location.hash==='#expired'){
  $('error').textContent='密钥已失效，请重新验证。';history.replaceState(null,'',location.pathname);
 }
@@ -61,6 +72,7 @@ $('access').onsubmit=async e=>{
    await connect(credential.value.trim());
    hideKey();
    login.hidden=$('library').hidden=true;
+   document.body.classList.remove('welcome');
    workspace.hidden=$('logout').hidden=false;
    loadMath();window.scrollTo(0,0);
  }catch(e){
@@ -103,6 +115,9 @@ function status(message,error=false){
 }
 function controls(){
  for(const el of document.querySelectorAll('#subjects button,#modes button,#identity,#bank button,#bank select,#find,#reader button,#reader input,#reader textarea,#sentence,#depth,#answer button,#reference button,#candidates button'))el.disabled=busy;
+ $('theme').disabled=busy;
+ $('prevSentence').disabled=busy||$('sentence').selectedIndex<=0;
+ $('nextSentence').disabled=busy||$('sentence').selectedIndex>=$('sentence').length-1;
  const batch=isBatch(),items=batch?selected():[input.value.trim()];
  const limit=batch?24000:4000,n=items.join('').length;
  const empty=!items.length||items.some(q=>!q);
@@ -320,8 +335,13 @@ async function decode(file){
  }finally{if(src)URL.revokeObjectURL(src);}
 }
 async function pickFile(e){
- const file=e.target.files[0];if(!file||busy)return;
+ const file=e.target.files[0];
  e.target.value='';
+ await preparePhoto(file);
+}
+async function preparePhoto(file){
+ if(!file||busy)return;
+ if(file.type&&!file.type.startsWith('image/')){status('请使用图片文件。',true);return;}
  busy=true;clearPhoto();status('正在准备照片…');
  try{
    const img=await decode(file);
@@ -338,6 +358,18 @@ async function pickFile(e){
  }finally{busy=false;controls();}
 }
 $('file').onchange=$('camera').onchange=pickFile;
+const capture=$('capture');
+capture.ondragover=e=>{e.preventDefault();capture.classList.add('dragging');};
+capture.ondragleave=e=>{if(!capture.contains(e.relatedTarget))capture.classList.remove('dragging');};
+capture.ondrop=e=>{
+ e.preventDefault();capture.classList.remove('dragging');
+ if(!busy)preparePhoto(e.dataTransfer.files[0]);
+};
+document.addEventListener('paste',e=>{
+ if(busy||!capture.getClientRects().length)return;
+ const file=e.clipboardData?.files[0];
+ if(file?.type.startsWith('image/')){e.preventDefault();preparePhoto(file);}
+});
 async function encode(){
  for(const quality of [.95,.8,.6]){
    const blob=await new Promise(resolve=>preview.toBlob(resolve,'image/jpeg',quality));
@@ -490,4 +522,6 @@ for(const b of $('miniQuiz').children)b.onclick=()=>{
 };
 const bank=courses({run,setQuestion,typeset,clearMath,reading,attach,detach});
 $('match').onclick=()=>run(()=>bank.match(isBatch()?selected()[0]:input.value.trim()));
-initArchive(()=>{reading.reset();bank.refresh();},usesApiKey);
+const syncGoal=()=>{$('goalText').textContent=$('goal').value;};
+initArchive(()=>{syncGoal();reading.reset();bank.refresh();},usesApiKey);
+$('goal').addEventListener('change',syncGoal);

@@ -4,7 +4,7 @@ import {state,save,notify} from './archive.js';
 import {alignLesson,alignTranslation,repairLesson,roles} from './alignment.js?v=4';
 
 const $=id=>document.getElementById(id);
-const defaults=matchMedia('(prefers-color-scheme: dark)').matches?
+const defaults=()=>document.documentElement.dataset.theme==='dark'?
  ['#ff9e95','#66d9ae','#94bfff','#f4cd75','#daacff','#ffb3de','#ffc586','#79ddea','#babfdb']:
  ['#bb3032','#116d4b','#225bbd','#886000','#793ab3','#a82971','#aa470e','#076b78','#53637b'];
 const example='One big challenge in keeping unsafe aging drivers off the road is convincing them that it is time to turn over the key.';
@@ -56,7 +56,7 @@ export function initReading(run){
    preview.src=URL.createObjectURL(file);
  };
  $('transcribe').onclick=()=>run(async()=>{
-   if((passage.value||$('attempt').value)&&!confirm('识别成功后会覆盖当前原文和习作，继续吗？'))return;
+   if((passage.value||hasDraft())&&!confirm('识别成功后会覆盖当前原文和习作，继续吗？'))return;
    const w=preview.naturalWidth,h=preview.naturalHeight,scale=Math.min(1,2200/Math.max(w,h));
    const canvas=document.createElement('canvas');
    canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
@@ -65,12 +65,12 @@ export function initReading(run){
    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.91));
    if(!blob||blob.size>6000000)throw Error('图片过大，请裁剪后重试。');
    const text=await readPage(blob,true);
-   $('attempt').value='';open(text);
+   $('attempt').value='';attempts.clear();open(text);
    notify('已识别英文，请先对照图片检查文字，再选择句子分析。');
  });
  let lines=[],data=null,stage=1,writing='',current=0;
  const palette=roles.map((role,i)=>{
-   const label=node('label'),picker=node('input');picker.type='color';picker.value=defaults[i];
+   const label=node('label'),picker=node('input');picker.type='color';picker.value=defaults()[i];
    picker.oninput=()=>{state.colors=palette.map(p=>p.value);draw();};
    picker.onchange=save;label.append(picker,role);$('colors').append(label);return picker;
  });
@@ -171,9 +171,16 @@ export function initReading(run){
    lesson.append(wordBox);
  }
  const payload=()=>({selected:lines[current],before:(lines[current-1]||'').slice(-1200),after:(lines[current+1]||'').slice(0,1200)});
+ const attempts=new Map();
+ function hasDraft(){
+   return !!$('attempt').value.trim()||Array.from(attempts).some(([i,value])=>i!==current&&value.trim());
+ }
  function choose(){
    notify();
    current=sentence.selectedIndex;
+   $('prevSentence').disabled=current<=0;
+   $('nextSentence').disabled=current>=lines.length-1;
+   $('attempt').value=attempts.get(current)||'';
    const line=lines[current]||'';
    $('sentenceText').textContent=line;
    data=line===example?demo:cache.get(JSON.stringify(payload()));
@@ -182,16 +189,30 @@ export function initReading(run){
    $('correction').textContent='';
  }
  function parse(){
+   const bySentence=new Map();
+   const activeDraft=$('attempt').value;
+   attempts.set(current,activeDraft);
+   for(const [i,draft] of attempts)if(draft&&lines[i])bySentence.set(lines[i],draft);
+   const previous=lines[current];
    lines=split(passage.value);
+   attempts.clear();
+   lines.forEach((s,i)=>{if(bySentence.has(s))attempts.set(i,bySentence.get(s));});
    sentence.replaceChildren(...lines.map((s,i)=>new Option((i+1)+' / '+lines.length+'　'+s.slice(0,75),i)));
+   if(lines.includes(previous))sentence.selectedIndex=lines.indexOf(previous);
+   else if(activeDraft&&lines.length){
+     sentence.selectedIndex=Math.min(Math.max(current,0),lines.length-1);
+     if(!attempts.has(sentence.selectedIndex))attempts.set(sentence.selectedIndex,activeDraft);
+   }
    choose();
+   if(!lines.length)$('attempt').value=activeDraft;
  }
  function open(text,taskText=''){
-   if($('attempt').value.trim()&&!confirm('切换内容会清空当前习作，继续吗？'))return;
+   if(hasDraft()&&!confirm('切换内容会清空当前习作，继续吗？'))return;
    $('attempt').value='';
+   attempts.clear();lines=[];current=0;
    writing=taskText;passage.value=writing||text;
    passage.readOnly=!!writing;
-   for(const id of ['sentence','sentenceText','analyze'])$(id).hidden=!!writing;
+   for(const id of ['sentenceNav','sentenceText','analyze'])$(id).hidden=!!writing;
    $('reader').querySelector('label[for=sentence]').hidden=!!writing;
    $('translationPractice').open=!!writing;
    $('reader').querySelector('h2').textContent=writing?'作文训练':'逐句精读';
@@ -202,12 +223,19 @@ export function initReading(run){
  $('sample').onclick=()=>open(example);
  passage.oninput=()=>{
    if(writing)return;
-   for(const id of ['sentence','sentenceText','analyze'])$(id).hidden=false;
-   $('reader').querySelector('label[for=sentence]').hidden=false;
-   $('reader').querySelector('h2').textContent='逐句精读';
    parse();
  };
- sentence.onchange=choose;
+ sentence.onchange=()=>{
+   attempts.set(current,$('attempt').value);
+   choose();
+ };
+ function move(delta){
+   const i=sentence.selectedIndex+delta;
+   if(i<0||i>=lines.length)return;
+   sentence.selectedIndex=i;sentence.onchange();
+ }
+ $('prevSentence').onclick=()=>move(-1);
+ $('nextSentence').onclick=()=>move(1);
  $('blankReading').onclick=()=>open('');
  $('analyze').onclick=()=>run(async()=>{
    if(!lines[current])throw Error('请先粘贴英文或选取一段真题。');
@@ -237,9 +265,10 @@ export function initReading(run){
      {instruction:'批改用户的英语二'+(writing?'作文，检查任务覆盖、语法和表达，逐处提供修改理由和一个改写例句。':'英译汉，标出漏译、语法关系和语序问题，给出自然译文及一条练习建议。')+'不要宣称是官方评分。'});
  });
  function reset(){
-   palette.forEach((p,i)=>p.value=state.colors[i]||defaults[i]);draw();
+   palette.forEach((p,i)=>p.value=state.colors[i]||defaults()[i]);draw();
  }
  $('resetColor').onclick=()=>{state.colors=[];save();reset();};
  $('hideZh').onchange=$('showAll').onchange=draw;
+ choose();
  return {open,reset};
 }

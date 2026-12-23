@@ -123,7 +123,13 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
    $('course').hidden=mine;$('mine').hidden=!mine;
    for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(sub===b.dataset.tab));
    $('quick').textContent=sub==='english'?'拍照与精读':'拍照与输入';
-   $('mathExample').hidden=sub!=='math';
+   $('mathExample').hidden=sub!=='math'||bank();
+   $('focusText').textContent={
+     math:'数学二 · 逐步推演，核对每一步计算',
+     english:'英语二 · 拆解长难句，读懂语境和表达',
+     politics:'政治 · 回看历年考点，练习答题要点',
+     mine:'个人档案 · 学习进度与今日复习'
+   }[sub];
    $('quick').setAttribute('aria-pressed',String(!bank()));$('browse').setAttribute('aria-pressed',String(bank()));
    $('bank').hidden=!bank();$('reader').hidden=sub!=='english'||bank();
    $('photoInput').hidden=bank()||sub==='english';
@@ -370,7 +376,11 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
    fill('favorites',list.filter(([,r])=>r.star),'在题库里点击收藏即可加入。');
    fill('recent',list.slice(0,12),'答题、查看数学或政治解析、英语精读后显示。');
  }
- for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>visit(b.dataset.tab,b.dataset.tab==='math'?'quick':'browse');
+ for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{
+   const scrolled=window.scrollY>0;
+   visit(b.dataset.tab,b.dataset.tab==='math'?'quick':'browse');
+   if(scrolled)window.scrollTo(0,0);
+ };
  $('identity').onclick=()=>visit('mine','quick');
  $('quick').onclick=()=>visit(sub,'quick');
  $('browse').onclick=()=>visit(sub,'browse');
