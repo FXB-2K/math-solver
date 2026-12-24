@@ -1,4 +1,9 @@
 body>header,main{max-width:1060px}
+.binding{border-radius:12px;background:var(--field);padding:10px 14px;margin:12px 0 2px}
+.binding summary{font-size:15px;font-weight:600}
+#dashboard .binding input{background:var(--panel)}
+#dashboard .binding input[type=number]{width:105px;margin-left:10px}
+.binding label{font-size:14px}
 #dashboard #activity{position:static;transform:none;width:100%;max-width:100%;display:block;padding:18px;font-size:16px;box-shadow:var(--shadow)}
 #metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0 22px}
 #metrics>div{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px 20px}

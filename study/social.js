@@ -1,4 +1,4 @@
-import {cloudCall,online,logEvent} from './archive.js?v=nw4';
+import {cloudCall,online,logEvent} from './archive.js?v=nw5';
 const $=id=>document.getElementById(id);
 const labels={math:'数学',english:'英语',politics:'政治'};
 const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false});
@@ -24,6 +24,8 @@ export function initSocial({openQuestion}){
  const filters={subject:'',scope:'',search:'',sort:'new',offset:0};
  function notice(s){msg.textContent=s;dialog.scrollTop=0;}
  function start(title){
+   watch?.disconnect();dialog.classList.remove('showFeed');
+   if(title!=='题目讨论')savedFeed=null;
    version++;$('socialTitle').textContent=title;body.replaceChildren();msg.textContent='';
    if(!dialog.open)dialog.showModal();
    dialog.scrollTop=0;
@@ -52,7 +54,7 @@ export function initSocial({openQuestion}){
   return nav;
  }
  $('socialClose').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{version++;body.replaceChildren();});
+ dialog.addEventListener('close',()=>{watch?.disconnect();savedFeed=null;backToFeed=null;version++;body.replaceChildren();});
  function questionEditor(data){
    const question=field('题目文字',18000,data.question);
    const batch=Array.isArray(data.batch)?data.batch:[];
@@ -132,10 +134,62 @@ export function initSocial({openQuestion}){
      if(filters.scope==='saved'&&!r.saved&&$('socialTitle').textContent==='题目广场')await square();
    });return b;
  }
- function meta(r){return el('small',(r.pinned?'置顶 · ':'')+labels[r.subject]+'  #'+r.id+(r.mine?' · 我发布的':'')+'　'+date(r.stamp));}
+ function meta(r){
+   const name=r.nickname||'同学';
+   const header=el('div','','authorLine');
+   const avatar=el('span',Array.from(name)[0],'portrait '+r.subject);
+   const who=el('div','','who');
+   who.append(el('b',name+(r.mine?' · 我':'')),el('small',date(r.stamp)+'　#'+r.id));
+   header.append(avatar,who,el('span',(r.pinned?'置顶 · ':'')+labels[r.subject],'subjectLabel'));
+   return header;
+ }
+ let watch,backToFeed,savedFeed;
+ function compactReply(c){
+   const line=el('div','','replyLine');
+   line.append(el('b',(c.nickname||'同学')+(c.owner?' · 楼主':'')+(c.mine?' · 我':'')+'　'),el('span',c.body),el('small',date(c.stamp)));
+   return line;
+ }
+ function feedCard(r){
+   const topic=card(meta(r));topic.classList.add('moment');topic.dataset.post=r.id;
+   const full=button(r.question,()=>detail(r.id),'topicTitle');
+   topic.append(full);
+   if(r.note)topic.append(el('div',r.note,'momentNote'));
+   if(r.hidden){
+     topic.append(el('small','管理员已隐藏，仅自己可查看'),button('删除此题',async()=>{
+      if(confirm('永久删除该题及其讨论？')){await cloudCall('/removePost',{id:r.id});await square();}
+     }));return topic;
+   }
+   const replies=el('div','','replies'),editor=el('div','','quickReply');
+   const count=button('回复 '+r.answers,()=>{
+     editor.hidden=!editor.hidden;
+     if(!editor.hidden){comment.focus();editor.scrollIntoView({block:'nearest'});}
+   },'plain');
+   const more=button('查看全部 '+r.answers+' 条回复 ›',()=>detail(r.id),'plain');
+   function renderReplies(){
+    replies.replaceChildren(...(r.preview||[]).map(compactReply));
+    replies.hidden=!r.answers;
+    count.textContent='回复 '+r.answers;
+    if(r.answers>3){more.textContent='查看全部 '+r.answers+' 条回复 ›';replies.append(more);}
+   }
+   const comment=field('写下你的思路或追问',3000);comment.rows=2;editor.hidden=true;
+   const send=button('发表回复',async()=>{
+    check(comment);const text=comment.value.trim();if(!text)throw Error('请先填写回复。');
+    await cloudCall('/reply',{id:r.id,body:text});
+    comment.value='';editor.hidden=true;
+    const data=await cloudCall('/posts',{id:r.id,feed:true});
+    if(!data.rows.length){topic.remove();return;}
+    r.answers=data.rows[0].answers;r.preview=data.rows[0].preview;renderReplies();
+    replies.scrollIntoView({block:'nearest'});
+   },'primary');
+   editor.append(comment,block(el('small','所有成员可见'),send));
+   const actions=block(star(r),count,button('详情 ›',()=>detail(r.id),'plain'));
+   actions.classList.add('momentActions');
+   renderReplies();topic.append(actions,replies,editor);return topic;
+ }
  async function square(){
    if(!start('题目广场'))return;
-   const v=version,bar=block();
+   dialog.classList.add('showFeed');
+   const bar=block();bar.classList.add('boardTabs');
    for(const [value,label] of Object.entries({'':'全部',...labels})){
     const b=button(label,()=>filter({subject:value}));b.setAttribute('aria-pressed',String(value===filters.subject));bar.append(b);
    }
@@ -146,26 +200,75 @@ export function initSocial({openQuestion}){
    scope.onchange=task(()=>filter({scope:scope.value}));sort.onchange=task(()=>filter({sort:sort.value}));
    const search=button('搜索',()=>filter({}));
    query.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)search.click();};
-   body.append(bar,block(query,search),block(scope,sort,button('＋ 发布',()=>post(),'primary')));
-   const list=el('div','正在读取题目…');body.append(list);
-   const {rows,more}=await cloudCall('/posts',{...filters});if(version!==v)return;
-   list.textContent='';
-   if(!rows.length)list.append(card(el('b',filters.scope==='saved'?'还没有符合条件的收藏':'暂时没有符合条件的题目'),el('small','可以在拍照识别后选一道题发布，也可从学习历史中分享。')));
-   for(const r of rows){
-     if(r.hidden){
-       list.append(card(meta(r),el('small','管理员已隐藏，仅自己可查看'),el('p',r.question),button('删除此题',async()=>{
-        if(confirm('永久删除该题及其讨论？')){await cloudCall('/removePost',{id:r.id});await square();}
-       })));continue;
+   const nick=el('input');nick.placeholder='设置广场昵称';nick.maxLength=16;nick.setAttribute('aria-label','广场昵称');
+   const editName=el('details','','nickEdit');
+   editName.append(el('summary','修改昵称'),el('small','昵称会显示在所有新旧题目与回复中。请勿填写手机号或登录账号。'),
+     block(nick,button('保存昵称',async()=>{
+      await cloudCall('/nickname',{nickname:nick.value.trim()});await square();
+     })));
+   const panel=el('details','','feedTools');
+   panel.open=!!(filters.search||filters.scope||filters.sort==='popular');
+   panel.append(el('summary','搜索与筛选'),block(query,search),block(scope,sort));
+   const cover=el('div','','boardCover'),identity=el('div','','boardName');
+   const mine=button('我的昵称',()=>{editName.open=!editName.open;if(editName.open)nick.focus();},'plain');
+   identity.append(el('small','NO WORRIES  /  同学圈'),mine);
+   cover.append(identity,button('＋ 发布',()=>post(),'primary'));
+   const tools=block(panel,button('刷新',()=>square(),'plain'));tools.classList.add('feedControls');
+   const list=el('div','','momentList'),tail=button('加载更多',()=>next(),'plain');
+   body.append(cover,editName,bar,tools,list,tail);
+   let busy=false,offset=0,more=true;
+   const seen=new Set();
+   async function next(){
+    if(busy||!more||!list.isConnected)return;
+    busy=true;tail.disabled=true;tail.textContent='正在读取题目…';
+    try{
+     const data=await cloudCall('/posts',{...filters,feed:true,offset});
+     if(!list.isConnected)return;
+     if(!offset){nick.value=data.nickname||'';mine.textContent=(data.nickname||'设置昵称')+'  ✎';}
+     offset+=data.rows.length;more=data.more;
+     for(const r of data.rows){
+      if(seen.has(r.id))continue;
+      seen.add(r.id);list.append(feedCard(r));
      }
-     const link=button(r.question,()=>detail(r.id),'topicTitle');
-    list.append(card(meta(r),link,block(button('讨论 '+r.answers,()=>detail(r.id)),star(r))));
+     if(!seen.size){
+      list.append(card(el('b',filters.scope==='saved'?'还没有符合条件的收藏':'暂时没有符合条件的题目'),el('small','拍照识别后选一道题发布，或从学习历史分享。')));
+     }
+     tail.textContent=more?'加载更多':seen.size?'已经到底了':'';
+     tail.hidden=!seen.size;
+     if(!more)watch?.disconnect();
+    }catch(e){tail.textContent='加载失败 · 点此重试';throw e;}
+    finally{busy=false;tail.disabled=!more;}
    }
-   list.append(pages(filters.offset,more,offset=>filter({offset})));
+   function observe(){
+    watch?.disconnect();
+    if(!more||!window.IntersectionObserver)return;
+    watch=new IntersectionObserver(entries=>{
+     if(entries.some(e=>e.isIntersecting))next().catch(()=>watch?.disconnect());
+    },{root:dialog,rootMargin:'200px'});
+    watch.observe(tail);
+   }
+   await next();
+   if(list.isConnected)observe();
+   backToFeed=()=>{observe();};
  }
  async function detail(id,offset=0){
+   if(dialog.classList.contains('showFeed'))savedFeed={nodes:Array.from(body.childNodes),scroll:dialog.scrollTop};
    if(!start('题目讨论'))return;
    const v=version;
-   body.append(block(button('‹ 广场',()=>square()),button('刷新讨论',()=>detail(id))));
+   body.append(block(button('‹ 广场',async()=>{
+     if(!savedFeed)return square();
+     const {nodes,scroll}=savedFeed,restore=backToFeed;
+     if(!start('题目广场'))return;
+     dialog.classList.add('showFeed');body.replaceChildren(...nodes);dialog.scrollTop=scroll;
+     const card=listCard(id);
+     if(card){
+       const {rows:[r]}=await cloudCall('/posts',{id,feed:true});
+       if(!r||filters.scope==='saved'&&!r.saved||filters.scope==='open'&&r.answers)card.remove();
+       else card.replaceWith(feedCard(r));
+     }
+     if(dialog.classList.contains('showFeed'))restore?.();
+   }),button('刷新讨论',()=>detail(id))));
+   function listCard(key){return body.querySelector('[data-post="'+key+'"]');}
    const [{rows:[r]},comments]=await Promise.all([cloudCall('/posts',{id}),cloudCall('/replies',{id,offset})]);
    if(v!==version)return;
    if(!r){notice('题目已移除。');return;}
@@ -184,7 +287,7 @@ export function initSocial({openQuestion}){
      const action=c.mine?button('删除回复',async()=>{
       if(confirm('确定删除这条回复？')){await cloudCall('/removeReply',{id:c.id});await detail(id);}
      },'plain'):button('举报回复',()=>report(' · 回复 #'+c.id,c.body),'plain');
-     body.append(card(el('small',(c.mine?'我':c.owner?'楼主':'同学')+' · '+date(c.stamp)),el('p',c.body),action));
+     body.append(card(compactReply(c),action));
    }
    body.append(pages(offset,comments.more,n=>detail(id,n)));
  }

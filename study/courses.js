@@ -1,6 +1,6 @@
-import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw4';
-import {solveQuestions,structured} from './teacher.js?v=nw4';
-import {fingerprint,lookup,reused,store} from './journal.js?v=4';
+import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw5';
+import {solveQuestions,structured} from './teacher.js?v=nw5';
+import {fingerprint,lookup,reused,store} from './journal.js?v=5';
 
 const $=id=>document.getElementById(id);
 const subjects={math:'数学二',english:'英语二',politics:'政治'};

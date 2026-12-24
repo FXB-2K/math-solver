@@ -1,4 +1,4 @@
-import {request,diagnose,proof} from './cloud.js?v=4';
+import {request,diagnose,proof} from './cloud.js?v=6';
 // Deployment-specific public salt. Longer than any permitted member name.
 const adminScope='admin:278a0ef5d44d30f21a6fe335012fcc4a';
 const $=id=>document.getElementById(id);
@@ -51,11 +51,37 @@ function options(id,first,items){
  $(id).replaceChildren(new Option(first,''),...items.map(([value,title])=>new Option(title,value)));
  if(items.some(([v])=>v===old))$(id).value=old;
 }
+function binding(u){
+ const box=el('details','','binding');
+ box.append(el('summary',u.suffix?'DeepSeek · '+(u.enabled?'已绑定':'已暂停')+'　•••• '+u.suffix+'　今日 '+u.used+' / '+u.cap:'绑定 DeepSeek API Key'));
+ const key=el('input',''),cap=el('input','');
+ key.type='password';key.autocomplete='off';key.placeholder=u.suffix?'更换时填写新密钥':'粘贴 sk- 开头的密钥';key.maxLength=243;
+ key.setAttribute('aria-label','DeepSeek API Key');
+ cap.type='number';cap.min=1;cap.max=500;cap.value=u.cap||30;cap.required=true;
+ const label=el('label','每天最多调用次数（1 至 500）');label.append(cap);
+ async function apply(action,enabled){
+  const data={name:u.name,action,enabled,cap:cap.valueAsNumber};
+  if(action!=='remove'&&!cap.reportValidity())return;
+  if(action==='set'){
+   if(!/^sk-[\w-]{12,240}$/.test(key.value.trim()))throw Error('请填写完整的 DeepSeek 密钥。');
+   if(!confirm('确认授权「'+u.name+'」使用这把密钥？费用由密钥所属账户承担。'))return;
+   data.key=key.value.trim();
+  }else if(action==='remove'&&!confirm('解除「'+u.name+'」的绑定并删除平台保存的密钥？'))return;
+  key.value='';
+  await call('ai',data);await overview();
+  $('message').textContent='已更新 '+u.name+' 的 DeepSeek 设置。绑定后请通知成员重新登录。';
+ }
+ const controls=group(button(u.suffix?'验证并更换':'验证并绑定',()=>apply('set',true),'primary'));
+ if(u.suffix)controls.append(button('保存上限',()=>apply('edit',!!u.enabled)),button(u.enabled?'暂停绑定':'恢复绑定',()=>apply('edit',!u.enabled)),button('解除绑定',()=>apply('remove'),'plain'));
+ box.append(el('small','仅管理员可设置，平台加密保存，不回显完整密钥。按北京时间零点重置。请求发出后计次，失败也可能占用次数。整页识别并解题通常计两次。次数上限不能保证金额上限。'),key,label,controls);
+ box.ontoggle=()=>{if(!box.open)key.value='';};
+ return box;
+}
 for(const id of ['postSubject','activitySub'])options(id,'全部科目',Object.entries(subjects).slice(0,3));
 function showMembers(){
  const term=$('memberSearch').value.trim().toLowerCase();
  $('users').replaceChildren();
- for(const u of members.filter(m=>m.name.toLowerCase().includes(term))){
+ for(const u of members.filter(m=>[m.name,m.nickname].some(value=>value?.toLowerCase().includes(term)))){
    const x=article(u.name+'　'+(u.disabled?'已停用':'正常'),'注册 '+time(u.created)+'　最近连接 '+time(u.seen));
    x.append(el('small','最近登录 '+(u.last_login?time(u.last_login):'暂无记录')+'　登录 '+(u.logins||0)+' 次　同步 '+Math.max(0,u.rev-1)+' 次'));
    const line=el('div','','memberStats');
@@ -67,7 +93,8 @@ function showMembers(){
      if(!confirm('更改「'+u.name+'」的云端访问权限？离线副本不受影响。'))return;
      await call('set',{name:u.name,disabled:!u.disabled});await dashboard();
     },'plain')));
-   $('users').append(x);
+   if(u.nickname)x.append(el('small','广场昵称 · '+u.nickname));
+   x.append(binding(u));$('users').append(x);
  }
  if(!$('users').childElementCount)$('users').append(el('p',members.length?'没有匹配的账号。':'还没有注册成员，生成邀请码邀请朋友加入。'));
 }

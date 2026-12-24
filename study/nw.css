@@ -9,6 +9,10 @@
 #account .plain{padding:6px 3px;font-size:14px}
 #account #cloudReport{color:#a7e9dc;white-space:pre-line}
 #cloudReport:empty{display:none}
+#account .systemMode{display:flex;gap:8px;align-items:center;color:#c7dce4;font-size:13px;margin:8px 0}
+#account #nativeMode{flex:none;width:18px;height:18px;padding:0;margin:0}
+#account #authError{white-space:pre-line}
+#boundInfo{margin:8px 0 14px;background:var(--soft);color:var(--ink);padding:10px 14px;border-radius:12px}
 #account #localEntry{margin:9px 0 3px;background:#214154;color:#dff9f2}
 #guest{font-size:14px;margin-top:6px}
 #guest summary{cursor:pointer;color:#c5d6dd}
@@ -44,6 +48,45 @@ dialog::backdrop{background:#020f1caa;backdrop-filter:blur(6px)}
 #social .flex button{padding:8px 12px;font-size:14px;min-height:39px}
 #social .flex button[aria-pressed=true]{background:var(--accent);color:white}
 #workspace .historybar{flex-wrap:wrap}
+#workspace #social.showFeed{width:min(680px,96vw);height:90svh;background:var(--bg);padding:0 16px 22px}
+#workspace #social.showFeed .socialTop{background:var(--bg);margin-bottom:8px}
+#social .boardCover{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:18px;padding:22px 18px;background:linear-gradient(92deg,#062031e8,#06203118),url(moonrise.webp) center 41%/cover}
+#social .boardName small{font-size:11px;letter-spacing:1px;color:#e6efef;margin:0}
+#social .boardName .plain{color:#fff;padding:0;font-weight:600;font-size:18px;text-align:left;min-height:32px;overflow-wrap:anywhere}
+#social .boardCover .primary{flex:none;font-size:14px;color:#0b2836;background:#ffe1a2}
+#social .nickEdit{margin:0;border:none;padding:0}
+#social .nickEdit summary{display:none}
+#social .boardTabs{gap:2px;border-bottom:1px solid var(--line);margin:10px 0 0}
+#social .boardTabs button,#social .boardTabs button[aria-pressed=true]{flex:1;border-radius:0;background:none;font-size:15px;color:var(--muted);border-bottom:3px solid transparent}
+#social .boardTabs button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}
+#social .feedControls{margin:0;justify-content:space-between;align-items:start}
+#social .feedTools{flex:1;min-width:0;background:transparent;padding:8px 0 0;margin:0;border:0;font-size:14px;color:var(--muted)}
+#social .moment{background:var(--panel);padding:18px;margin:0 0 14px;border:1px solid var(--line);box-shadow:var(--shadow)}
+#social .authorLine{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+#social .portrait{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;flex:none;color:white;font-size:18px;background:linear-gradient(135deg,#209487,#0f5655)}
+#social .portrait.english{background:linear-gradient(135deg,#768dcc,#385287)}
+#social .portrait.politics{background:linear-gradient(135deg,#ca8662,#91463b)}
+#social .who{flex:1;line-height:1.4}
+#social .who b{font-size:16px}
+#social .who small,#social .replyLine small{font-size:12px;margin:2px 0 0;color:var(--muted)}
+#social .subjectLabel{background:var(--soft);color:var(--ink);border-radius:12px;padding:3px 9px;font-size:12px}
+#social .moment .topicTitle{font:500 17px/1.75 system-ui;white-space:pre-wrap;padding:2px 0;-webkit-line-clamp:7}
+#social .momentNote,#social .replyLine{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.75}
+#social .momentNote{color:var(--muted);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin-top:8px}
+#social .momentActions{border-top:1px solid var(--line);padding-top:6px;justify-content:space-between}
+#social .momentActions button{background:transparent;color:var(--ink)}
+#social .replies{padding:4px 12px;border-radius:12px;background:var(--field);margin-top:6px}
+#social .replyLine{padding:7px 0}
+#social .replyLine+.replyLine{border-top:1px solid var(--line)}
+#social .replyLine b{color:var(--ink);font-weight:600}
+#social .quickReply textarea{min-height:74px;margin-top:10px}
+#social .quickReply .flex{justify-content:space-between}
+#social .momentList+button{width:100%}
+@media(max-width:640px){
+ #workspace #social.showFeed{max-height:100dvh;height:100dvh;max-width:100vw;width:100vw;border:0;border-radius:0;padding:0 12px max(24px,env(safe-area-inset-bottom))}
+ #social .moment{padding:14px}
+ #social .boardCover{padding:16px 14px}
+}
 @media(max-width:640px){
  #workspace .historybar{gap:5px}
  #workspace .historybar button{font-size:14px;padding:6px;min-height:40px}

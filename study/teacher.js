@@ -1,5 +1,6 @@
-import {lookup,store,describe,subject,reused,fingerprint} from './journal.js?v=4';
-// Credentials are scoped to this document. Only the official API receives them.
+import {lookup,store,describe,subject,reused,fingerprint} from './journal.js?v=5';
+import {boundAccess,boundRequest} from './archive.js?v=nw5';
+// A personal key stays in memory. Account-bound calls use the authenticated cloud service.
 const base='https://api.deepseek.com/v1/';
 const model='deepseek-flash';
 let key='',active;
@@ -30,7 +31,8 @@ export function describeError(e){
 
 async function request(credential,body,consume){
  if(active)throw Error('请等待当前请求结束。');
- if(!credential)throw Error('请先验证你的 API Key。');
+ const managed=!credential&&body&&boundAccess();
+ if(!credential&&!managed)throw Error('请先验证你的 API Key。');
  const controller=active=new AbortController();
  const signal=controller.signal;
  let timedOut=false;
@@ -38,7 +40,7 @@ async function request(credential,body,consume){
  const activity=document.getElementById('activity');
  activity.hidden=!body;
  try{
-   const response=await fetch(base+(body?'chat/completions':'models'),{
+   const response=managed?await boundRequest(body,signal):await fetch(base+(body?'chat/completions':'models'),{
      method:body?'POST':'GET',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
      headers:{Authorization:'Bearer '+credential,...(body?{'Content-Type':'application/json'}:{})},
      body:body?JSON.stringify(body):undefined,signal

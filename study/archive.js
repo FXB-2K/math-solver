@@ -1,4 +1,4 @@
-import {request,proof} from './cloud.js?v=3';
+import {request,proof,managedRequest} from './cloud.js?v=6';
 // Local, encrypted learning records. The API credential never enters this module.
 const $=id=>document.getElementById(id);
 const utf8=new TextEncoder(),decoder=new TextDecoder();
@@ -101,6 +101,11 @@ export function cloudCall(path,body={}){
  return request(path,p.token,{...body,name:p.name});
 }
 export function online(){return !!profile?.token;}
+export function boundAccess(){return profile?.token&&profile.ai;}
+export function boundRequest(body,signal){
+ if(!boundAccess())throw Error('请先登录已绑定 DeepSeek 的账号。');
+ return managedRequest(profile.token,profile.name,body,signal);
+}
 export function logEvent(action,text){
  if(profile?.consent&&profile.token)cloudCall('/event',{action,...(profile.scans&&action.endsWith(':photo')?{text}:{} )}).catch(()=>{});
 }
@@ -133,7 +138,7 @@ export async function account(action,name,password,invite,consent){
    if(!/^[a-f0-9]{32}$/.test(invite))throw Error('请完整粘贴管理员生成的 32 位一次性邀请码。');
  }
  const offline=action==='offline',token=offline?'':await proof(name,password);
- let raw=current,rev=Number(localStorage.getItem(id+'.rev')),data=blank(),salt=random(16),key,scans=false;
+ let raw=current,rev=Number(localStorage.getItem(id+'.rev')),data=blank(),salt=random(16),key,scans=false,ai=null;
  if(action==='register'){
    if(current)throw Error('本机已有同名账号，请直接登录。');
    key=await derive(password,salt);
@@ -148,6 +153,7 @@ export async function account(action,name,password,invite,consent){
        throw e;
      }
      consent=!!remote.consent;
+     ai=remote.ai||null;
      scans=consent&&!!remote.scans;
      if(dirty&&current&&rev!==remote.rev&&remote.box!==current){
        if(!confirm('本机和云端都有未合并的修改。确定使用云端版本覆盖本机吗？取消后可离线解锁并导出备份。'))throw Error('已取消覆盖，本机记录保留。');
@@ -162,7 +168,7 @@ export async function account(action,name,password,invite,consent){
  }
  localStorage.setItem(id,raw);localStorage.setItem(id+'.rev',String(rev));
  if(raw!==current)localStorage.removeItem(id+'.dirty');
- profile={cloud:true,id,key,salt,last:raw,name,token,rev,consent:!offline&&consent,scans};
+ profile={cloud:true,id,key,salt,last:raw,name,token,rev,consent:!offline&&consent,scans,ai};
  Object.assign(state,data);
  $('identity').textContent=name+' · 我的';$('owner').textContent=name;
  $('goal').value=state.goal;$('depth').value=state.depth;

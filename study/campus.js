@@ -1,11 +1,11 @@
-import {historyUI,reused} from './journal.js?v=4';
-import {diagnose} from './cloud.js?v=3';
-import {initSocial} from './social.js?v=4';
+import {historyUI,reused} from './journal.js?v=5';
+import {diagnose} from './cloud.js?v=6';
+import {initSocial} from './social.js?v=5';
 
-import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw4';
-import {initArchive,finish,lock,notify,account} from './archive.js?v=nw4';
-import {courses} from './courses.js?v=nw4';
-import {initReading} from './reading.js?v=nw4';
+import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw5';
+import {initArchive,finish,lock,notify,account,boundAccess} from './archive.js?v=nw5';
+import {courses} from './courses.js?v=nw5';
+import {initReading} from './reading.js?v=nw5';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -71,8 +71,15 @@ function enter(){
  document.body.classList.remove('welcome');workspace.hidden=$('logout').hidden=false;
  $('keySlot').append($('access'));
  $('connect').textContent='验证密钥';
+ if(boundAccess())showBound();
  loadMath();window.scrollTo(0,0);
 }
+function showBound(){
+ $('setKey').textContent='DeepSeek · 已绑定';
+ $('boundInfo').hidden=false;$('useBound').hidden=false;
+ $('boundInfo').textContent='已使用账号绑定的 DeepSeek · 每日上限 '+boundAccess().cap+' 次。题目和图片经云端转发，不保存转发内容。';
+}
+$('useBound').onclick=()=>{disconnect();hideKey();showBound();$('keyPane').close();};
 $('join').onclick=()=>{
  const signup=$('signup');signup.hidden=!signup.hidden;
  $('invite').required=!signup.hidden;
@@ -115,8 +122,8 @@ $('updates').onclick=async()=>{
   const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
   if(!res.ok)throw Error();
   const latest=await res.json();
-  const current=window.NoWorries?.versionCode?.()||4;
-  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.1.0';
+  const current=window.NoWorries?.versionCode?.()||5;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.2.0';
   if(latest.code>current){
     const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
     a.textContent='下载安卓更新';out.append(a);
@@ -134,6 +141,7 @@ $('access').onsubmit=async e=>{
    hideKey();
    if(workspace.hidden)enter();
    $('keyPane').close();$('setKey').textContent='已连接 · 换密钥';
+   $('boundInfo').hidden=true;
  }catch(e){
    $('error').textContent=describeError(e);
  }finally{
@@ -149,6 +157,7 @@ $('logout').onclick=async()=>{
  location.replace(location.pathname);
 };
 window.addEventListener('keyexpired',()=>{
+ if(boundAccess()){showBound();notify('个人密钥失效，已恢复账号绑定。未自动重试。');return;}
  if(!$('cloudTools').hidden||!$('profileActions').hidden){
    hideKey();$('setKey').textContent='重新连接 DeepSeek';$('keyPane').showModal();$('error').textContent='密钥已失效，请重新验证。';return;
  }
