@@ -392,6 +392,12 @@
     const bar = $('#paperBar');
     bar.hidden = false;
     $('#paperInfo').textContent = secTxt;
+    if(state.sub==='math'){
+      const link=document.createElement('a');
+      link.href='study/?book='+Number(y);link.textContent='整卷连看 · Word / PDF';
+      link.style.cssText='display:block;color:inherit;text-decoration:underline;padding:5px 0';
+      $('#paperInfo').append(link);
+    }
     $('#btnPaper').textContent = '整卷模拟';
 
     $('#pageSub').textContent = `${y} 年 · ${qs.length} 题`;
@@ -735,6 +741,7 @@
 
       <div class="blk-label">题目</div>
       <div class="stem-box" id="dStem">${obj.stem}</div>
+      ${state.sub==='math'?'<a class="ft" style="display:inline-block;margin:8px 0" href="study/?book='+Number(obj.y)+'&amp;q='+Number(obj.no)+'">本题讲义 · 下载 Word / PDF ↗</a>':''}
 
       <div class="fold-tools">
         <button class="ft" data-fold="all">全部展开</button>

@@ -1,11 +1,13 @@
-import {historyUI,reused} from './journal.js?v=5';
-import {diagnose} from './cloud.js?v=6';
-import {initSocial} from './social.js?v=5';
+import {library} from './book.js?v=7';
+import {printTools,solved} from './print.js?v=7';
+import {historyUI,reused} from './journal.js?v=nw7';
+import {diagnose} from './cloud.js?v=nw7';
+import {initSocial} from './social.js?v=nw7';
 
-import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw5';
-import {initArchive,finish,lock,notify,account,boundAccess} from './archive.js?v=nw5';
-import {courses} from './courses.js?v=nw5';
-import {initReading} from './reading.js?v=nw5';
+import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw7';
+import {initArchive,finish,lock,notify,account,boundAccess} from './archive.js?v=nw7';
+import {courses} from './courses.js?v=nw7';
+import {initReading} from './reading.js?v=nw7';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -134,8 +136,8 @@ $('updates').onclick=async()=>{
   const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
   if(!res.ok)throw Error();
   const latest=await res.json();
-  const current=window.NoWorries?.versionCode?.()||6;
-  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.3.0';
+  const current=window.NoWorries?.versionCode?.()||7;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.4.0';
   if(latest.code>current){
     const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
     a.textContent='下载安卓更新';out.append(a);
@@ -521,6 +523,7 @@ function splitSolutions(answer,items,numbers){
    card.querySelector('summary').textContent='查看题目';
    card.querySelector('details div').textContent=items[part.index];
    renderSteps(card.lastElementChild,part.text,items[part.index]);
+   card.append(printTools(()=>withDrafts({source:'第 '+numbers[part.index]+' 道',question:items[part.index],answer:part.text},card)));
    result.append(card);
  }
  const missed=numbers.filter((_,i)=>!seen.has(i));
@@ -570,6 +573,7 @@ function renderSteps(node,text,question){
          cache.set(label,value);
        }
        extra.textContent=cache.get(label);
+       box.printExtras=[...cache].map(([key,val])=>'步骤 '+(i+1)+' · '+key+'\n'+val);
        if(label==='练一道'&&extra.textContent.includes('参考答案')){
          const [q,...a]=extra.textContent.split('参考答案');
          extra.textContent=q.trim();
@@ -584,6 +588,16 @@ function renderSteps(node,text,question){
  });
 }
 let answerContext={};
+function withDrafts(context,root){
+ const doc=solved(context),cards=[...root.querySelectorAll('.solution')];
+ doc.items.forEach((item,i)=>{
+  const scope=cards.length===doc.items.length?cards[i]:root;
+  for(const step of scope.querySelectorAll('.step'))if(step.printExtras)item.steps.push(...step.printExtras);
+ });
+ return doc;
+}
+const downloads=printTools(()=>withDrafts(answerContext,result));
+$('postAnswer').after(downloads);
 async function send(regenerate=false){
  if(go.disabled)return;
  const batch=isBatch(),items=batch?selected():null;
@@ -644,7 +658,8 @@ const community=initSocial({openQuestion(r){
  }
  return true;
 }});
-const bank=courses({run,setQuestion,typeset,clearMath,reading,attach,detach,community});
+const openBook=library({loadMath,clearMath,typeset});
+const bank=courses({openBook,run,setQuestion,typeset,clearMath,reading,attach,detach,community});
 const currentInput=()=>({subject:bank.subject(),source:sourceName||'识别与输入',batch:isBatch()?selected():null,question:isBatch()?'':input.value.trim()});
 $('shareInput').onclick=()=>community.post(currentInput());
 $('reportInput').onclick=()=>community.feedback({...currentInput(),kind:'识别有误'});

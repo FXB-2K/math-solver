@@ -1,4 +1,4 @@
-import {request,proof,managedRequest} from './cloud.js?v=6';
+import {request,proof,managedRequest} from './cloud.js?v=nw7';
 // Local, encrypted learning records. The API credential never enters this module.
 const $=id=>document.getElementById(id);
 const utf8=new TextEncoder(),decoder=new TextDecoder();

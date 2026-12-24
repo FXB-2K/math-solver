@@ -1,1 +1,1 @@
-{"code":6,"name":"1.3.0","notes":"登录前即可检查更新。以后可在应用内优先下载增量包，校验后由系统确认安装。","size":4050407,"sha256":"b89562e1027277c2aaf5fd22ca4bfd02eb5b971a1db90ddaa00fccaf4c48b73c","patchSize":183541,"patchSha256":"8b6c7ffbc406c122cded016b3f5ef84f68e23e2ce0a72ed7ada3c32b1dce78c5"}
+{"code":7,"name":"1.4.0","notes":"数学二新增整卷连看、历年真题上下题切换、成员模拟卷，支持题目与解析导出 Word 和 PDF。","size":4288390,"sha256":"48d5a058e75b87b327c527e6491e6682288d80d57607255c414975aebf71f41f","patchSize":459150,"patchSha256":"63655309fc0e0c55c08b7f2fc754334724de1b8f1c513fc2734bfb6592ecb5bc"}

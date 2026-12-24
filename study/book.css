@@ -1,0 +1,65 @@
+#readerLinks{display:flex;align-items:center;gap:18px;justify-content:center;flex-wrap:wrap;padding:10px 0 0}
+#readerLinks a,#readerLinks button{color:#ffe3a9;font-size:14px;padding:4px 0;margin:0;background:none}
+#workspace #modes{flex-wrap:wrap;gap:4px 18px}
+#workspace #modes button{font-size:15px}
+.inBook{overflow:hidden}
+#book{position:fixed;inset:0;width:100%;height:100dvh;max-height:100%;max-width:100%;margin:0;border:0;background:#f0f4f2;color:#162e32;--muted:#496569;--text:#162e32;--panel:white;--ink:#155d55;--line:#d9e5e2;--soft:#eaf3f0;--accent:#12685d;--bg:#f0f4f2;padding:0;overflow:auto;color-scheme:light;overscroll-behavior:contain}
+#bookBar{position:sticky;top:0;z-index:4;background:#fffffffa;box-shadow:0 2px 14px #052f3212;padding:10px max(12px,calc((100% - 984px)/2))}
+#bookBar>div,#bookTools,.outputTools,.leafHead,.clips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#book #bookNav{gap:6px}
+#book button,.outputTools button,#book select{width:auto;min-width:0;margin:0;min-height:36px;padding:7px 12px;border-radius:9px;font:600 14px/1.4 system-ui;white-space:nowrap}
+#book button{background:#e9f2ef;color:#155d55}
+#book button[aria-pressed=true],#book .outputTools button:last-of-type{background:#12685d;color:white}
+#book select{color:#183337;background:#fff;border:1px solid #c1d6d1}
+#book #edition{flex:1;max-width:260px}
+#bookExit{margin-left:auto!important}
+#book .legacyLink{font-size:14px;color:#106055;margin:0 4px}
+#bookTools:not(:empty){margin-top:8px}
+#bookHint{margin:14px auto;font-size:14px;color:#456262;width:min(94%,860px)}
+#bookTools label,.leafHead label{display:flex;gap:7px;align-items:center;font-size:14px;white-space:nowrap}
+#book input[type=checkbox]{margin:0;width:18px;height:18px;accent-color:#14675c}
+#leaves{width:min(96%,860px);margin:0 auto 100px}
+#book .leaf{background:#fff;border:1px solid #dde9e5;border-radius:18px;margin:14px auto;padding:clamp(14px,4vw,37px);line-height:1.95;scroll-margin-top:var(--shelf,170px);box-shadow:0 6px 16px #0c353006}
+.leafHead{justify-content:space-between;color:#16665a;font-weight:700}
+#book h3{font-size:21px;line-height:1.5;margin:14px 0;color:#143e3a}
+#book details{background:white;border:0;margin:18px 0;padding:0;border-top:1px solid #dbe9e3;border-radius:0}
+#book summary{margin-top:12px;font-weight:bold;color:#146559;cursor:pointer}
+.leafAnswer,.leafFacts{background:#eff6f3;border-radius:10px;padding:14px;margin-top:12px}
+.leafStep{display:flex;align-items:flex-start;gap:14px;padding:15px 0;border-bottom:1px solid #e2ebe8}
+.leafStep b{font-size:13px;line-height:32px;color:#177167;font-variant-numeric:tabular-nums}
+.leafStem,.leafAnswer,.leafFacts,.leafStep div{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;overflow-x:auto}
+#book mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;padding-block:3px}
+#book mjx-container svg{max-width:none}
+.outputTools{margin:10px 0}
+.outputTools small:empty,.clips:empty{display:none}
+#bookTools .outputTools,#book small{margin:0}
+#bookTop{position:fixed;bottom:18px;right:14px;z-index:3;box-shadow:0 3px 18px #032d2a26}
+#book .facsimile{padding:10px}
+.facsimile .leafHead{padding:0 4px 8px}
+.scanPage{position:relative;overflow:hidden;width:100%;background:#fafafa}
+.scanPage img{display:block;width:100%;height:auto}
+.scanNote{position:absolute;inset:36% 8% auto;text-align:center}
+.cropShade{position:absolute;left:0;right:0;outline:2px solid #038775;box-shadow:0 0 0 100vmax #06293a88;pointer-events:none}
+.cropTools{position:sticky;bottom:6px;z-index:2;background:#e6f2ed;border-radius:12px;padding:10px}
+.cropTools label{display:flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap}
+#book .cropTools input{width:100%;min-width:0;accent-color:#12685d;margin:6px}
+@media(max-width:640px){
+ #bookBar{padding:8px 9px}
+ #book button,#book select,#book .outputTools button{font-size:13px;padding:6px 8px;min-height:34px}
+ #book .legacyLink{display:none}
+ #book .leaf{border-radius:12px}
+ #book .leafStep{gap:8px}
+ #book .leafHead small{font-size:12px}
+ #bookBar>div{gap:5px}
+ #bookTools label{font-size:13px}
+ #bookTools .clips{max-height:45px;overflow:auto}
+ #workspace #modes{gap:3px 13px}
+ #workspace #modes button{font-size:14px}
+}
+#book .longMath{border-bottom:1px dashed #6d988f}
+.scanPage.zoomScan{overflow:auto;max-height:57svh;aspect-ratio:auto!important}
+.scanPage.zoomScan img{width:195%;max-width:none}
+#book #bookNav .legacyLink{white-space:nowrap}
+#pageTurn{margin:10px 0;font-size:14px}
+#pageTurn button{width:auto}
+#readerLinks{margin-bottom:12px}

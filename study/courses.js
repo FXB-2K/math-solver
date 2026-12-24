@@ -1,6 +1,8 @@
-import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw5';
-import {solveQuestions,structured} from './teacher.js?v=nw5';
-import {fingerprint,lookup,reused,store} from './journal.js?v=5';
+import {worksheet} from './book.js?v=7';
+import {printTools} from './print.js?v=7';
+import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw7';
+import {solveQuestions,structured} from './teacher.js?v=nw7';
+import {fingerprint,lookup,reused,store} from './journal.js?v=nw7';
 
 const $=id=>document.getElementById(id);
 const subjects={math:'数学二',english:'英语二',politics:'政治'};
@@ -79,7 +81,7 @@ function pairs(s){
  for(let i=0;i<s.length-1;i++)result.add(s.slice(i,i+2));
  return result;
 }
-export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach,community}){
+export function courses({openBook,run,setQuestion,typeset,clearMath,reading,attach,detach,community}){
  let sub='math',mode='quick',serial=0;
  const year=$('year'),find=$('find'),paper=$('paper'),material=$('material');
  const years={},queries={},selected={};
@@ -121,6 +123,7 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
  }
  function nav(){
    const mine=sub==='mine';
+   $('realEntry').hidden=$('mockEntry').hidden=$('pageTurn').hidden=sub!=='math';
    $('course').hidden=mine;$('mine').hidden=!mine;
    for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(sub===b.dataset.tab));
    $('quick').textContent=sub==='english'?'拍照与精读':'拍照与输入';
@@ -199,6 +202,8 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
  async function display(target){
    const s=sub,id=paper.value,token=++serial;
    clearMath(material);material.replaceChildren();
+   $('prevQ').disabled=paper.selectedIndex<=0;
+   $('nextQ').disabled=paper.selectedIndex===paper.options.length-1;
    if(!id){material.textContent='没有匹配项，请缩短关键词或选择全部年份。';return;}
    selected[s]=id;
    const [,y,no]=id.split(':');
@@ -257,6 +262,10 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
        mark(id,'view');visit(subject,'quick');$('review').scrollIntoView();
      }));
    }
+   if(subject==='math'){
+     material.append(printTools(()=>({title:source,items:[{...worksheet(q,id.split(':')[1]),steps:[...steps]}]})));
+     tools.row.append(button('从本题连看',()=>openBook('real',id.split(':')[1],q.no)));
+   }
    const notes=details('查看题库答案与解析',ans);
    notes.ontoggle=()=>{if(notes.open)mark(id,'view');};
    for(const [i,step] of steps.entries()){
@@ -268,8 +277,10 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
        extra.textContent='';
        await solveQuestions(JSON.stringify({来源:source,题目:stem,前一步:steps[i-1],本步:step}),0,part=>extra.append(part),
          {source,label:'第 '+(i+1)+' 步 · '+(subject==='math'?'草稿':'考点'),instruction:subject==='math'?'仅解释本步。列出所用公式和成立条件，再像写草稿一样逐行代入，每行只做一次变形并验算。发现错误请指出。':'解释本条考点与题干的对应关系，区分史实与推断，不编造出处。'});
+       if(subject==='math')steps[i]=step+'\n补充草稿\n'+extra.textContent;
        extra.dataset.ready='yes';await typeset(extra);
      }),'plain');
+     if(subject==='math')expand.textContent+=' · 按量计费';
      line.append(expand,extra);notes.append(line);
    }
    const facts=(q.fxs||[]).map(clean);
@@ -287,6 +298,14 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
      await typeset(generated);generated.scrollIntoView({block:'nearest'});
    })));
    material.append(actions,el('small','查看题库免费。AI 讲解发送题干和相关步骤，举一反三发送题干与解析，均按量计费。'),generated,notes);
+   if(subject==='math'){
+     notes.open=true;notes.ontoggle=null;mark(id,'view');
+     material.insertBefore(notes,actions);
+     const move=el('div','','flex');
+     move.append(button('上一题',()=>$('prevQ').click()),button('下一题 →',()=>$('nextQ').click(),'primary'));
+     move.firstChild.disabled=$('prevQ').disabled;move.lastChild.disabled=$('nextQ').disabled;
+     material.insertBefore(move,actions);
+   }
    const linked=indexes[subject].filter(x=>keyOf(subject,x)!==id)
      .map(x=>({x,tags:x.topics.filter(t=>q.topics.includes(t))})).filter(x=>x.tags.length)
      .sort((a,b)=>b.tags.length-a.tags.length||b.x.y-a.x.y);
@@ -401,6 +420,12 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
  $('quick').onclick=()=>visit(sub,'quick');
  $('browse').onclick=()=>visit(sub,'browse');
  find.oninput=year.onchange=()=>filter();
+ function move(offset){
+   const next=paper.selectedIndex+offset;
+   if(next<0||next>=paper.options.length)return;
+   paper.selectedIndex=next;display();$('bank').scrollIntoView();
+ }
+ $('prevQ').onclick=()=>move(-1);$('nextQ').onclick=()=>move(1);
  paper.onchange=()=>display();
  return {refresh,match,visit,subject:()=>sub};
 }

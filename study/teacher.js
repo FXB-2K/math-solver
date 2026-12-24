@@ -1,5 +1,5 @@
-import {lookup,store,describe,subject,reused,fingerprint} from './journal.js?v=5';
-import {boundAccess,boundRequest} from './archive.js?v=nw5';
+import {lookup,store,describe,subject,reused,fingerprint} from './journal.js?v=nw7';
+import {boundAccess,boundRequest} from './archive.js?v=nw7';
 // A personal key stays in memory. Account-bound calls use the authenticated cloud service.
 const base='https://api.deepseek.com/v1/';
 const model='deepseek-flash';

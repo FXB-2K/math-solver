@@ -1,4 +1,5 @@
-import {state,save,notify,hasProfile,logEvent} from './archive.js?v=nw5';
+import {printTools,solved} from './print.js?v=7';
+import {state,save,notify,hasProfile,logEvent} from './archive.js?v=nw7';
 const $=id=>document.getElementById(id);
 const labels={english:'英语二',politics:'政治',math:'数学二'};
 const depths={answer:'答案',exam:'考试步骤',teach:'详细教学',draft:'草稿推演'};
@@ -73,6 +74,7 @@ export function historyUI({typeset,restore,community}){
    const tools=el('div','','flex');
    tools.append(button('发布到广场',()=>community.post(data)),button('反馈此题',()=>community.feedback(data)));
    detail.append(tools);
+   if(row.kind==='solve')detail.append(printTools(()=>solved(data)));
    if(['photo','lesson','solve'].includes(row.kind))detail.append(button(row.kind==='photo'?'恢复识别文字':row.kind==='lesson'?'恢复精读':'恢复完整解答',()=>{if(restore(row))pane.close();}));
    pane.scrollTop=0;
    if(row.subject==='math')await typeset(detail).catch(()=>{});

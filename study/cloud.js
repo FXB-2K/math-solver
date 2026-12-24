@@ -87,6 +87,11 @@ async function choose(exclude){
  catch(e){throw new ConnectionError(summarize(all,e.errors||all.map(()=>Error('连接失败')))+'。请检查 Wi-Fi 或切换网络。');}
 }
 export async function request(path,token,body={}){
+ if(path==='/paper'){
+   const system=!!native&&document.getElementById('nativeMode')?.checked;
+   try{return await send({index:1,system},path,body,token,35000);}
+   catch(e){if(!native||!(e instanceof ConnectionError))throw e;return send({index:1,system:!system},path,body,token,35000);}
+ }
  const auth=path==='/register'||path==='/login'||path==='/admin/dashboard';
  let route;
  try{route=(!active||auth)?await choose():active;}
