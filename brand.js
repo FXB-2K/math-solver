@@ -318,7 +318,7 @@
         render();
         applyRamp(p.id);
       }
-      var seen = qs.get('welcome') === '0' || localStorage.getItem('m2:ramp_seen') === '1';
+      var seen = qs.get('tab') === 'tiku' || qs.get('welcome') === '0' || localStorage.getItem('m2:ramp_seen') === '1';
       if (qs.get('welcome') === '1') openInstant();
       else if (!seen) setTimeout(open, 300);
     } catch (e) {}

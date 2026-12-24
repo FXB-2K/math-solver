@@ -15,7 +15,7 @@ function withSC(u) {
   return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(SC);
 }
 
-const CACHE = 'math2-v3.91.0';
+const CACHE = 'math2-v3.91.1';
 
 /* 首屏必需：小文件，快速装完 */
 const CORE = [
