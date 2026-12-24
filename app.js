@@ -1207,8 +1207,20 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) trackOut(); });
 
   // 题目级浏览：同一会话内同一道题只记一次，避免反复进出刷量
+  const readerId = /^#nw-reader=([0-9a-f-]{36})$/.exec(location.hash);
+  const readerLink = readerId && window.BroadcastChannel ? new BroadcastChannel('nw-reader-' + readerId[1]) : null;
+  if (readerLink) {
+    history.replaceState(null,'',location.pathname + location.search);
+    window.addEventListener('pagehide', () => readerLink.close());
+  }
   function trackView(page) {
     if (!page) return;
+    if (readerLink) {
+      const item = /^(20\d\d)-(en-)?([a-z0-9]{1,8})$/.exec(page);
+      if (item) {
+        try { readerLink.postMessage([item[2] ? 'english' : state.sub, item[1], item[3]].join(':')); } catch {}
+      }
+    }
     if (!track.seen) track.seen = new Set();
     const p = String(page).slice(0, 60);
     if (track.seen.has(p)) return;

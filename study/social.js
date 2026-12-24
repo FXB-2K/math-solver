@@ -1,4 +1,4 @@
-import {cloudCall,online,logEvent} from './archive.js?v=nw7';
+import {cloudCall,online,logView} from './archive.js?v=nw8';
 const $=id=>document.getElementById(id);
 const labels={math:'数学',english:'英语',politics:'政治'};
 const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false});
@@ -270,6 +270,7 @@ export function initSocial({openQuestion}){
    }),button('刷新讨论',()=>detail(id))));
    function listCard(key){return body.querySelector('[data-post="'+key+'"]');}
    const [{rows:[r]},comments]=await Promise.all([cloudCall('/posts',{id}),cloudCall('/replies',{id,offset})]);
+   if(r&&v===version&&!offset)logView(r.subject+':post:'+id);
    if(v!==version)return;
    if(!r){notice('题目已移除。');return;}
    const report=(source,question)=>feedback({subject:r.subject,kind:'举报',source:'广场 #'+id+source,question});
@@ -291,7 +292,7 @@ export function initSocial({openQuestion}){
    }
    body.append(pages(offset,comments.more,n=>detail(id,n)));
  }
- $('squareBtn').onclick=task(()=>{logEvent('mine:square');return square();});
+ $('squareBtn').onclick=task(()=>{logView('mine:square');return square();});
  $('myStars').onclick=task(()=>{Object.assign(filters,{scope:'saved',search:'',subject:'',offset:0});return square();});
  $('feedbackBtn').onclick=()=>feedback();$('myTickets').onclick=task(()=>tickets());
  return {post,feedback};

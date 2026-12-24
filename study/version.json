@@ -1,1 +1,1 @@
-{"code":7,"name":"1.4.0","notes":"数学二新增整卷连看、历年真题上下题切换、成员模拟卷，支持题目与解析导出 Word 和 PDF。","size":4288390,"sha256":"48d5a058e75b87b327c527e6491e6682288d80d57607255c414975aebf71f41f","patchSize":459150,"patchSha256":"63655309fc0e0c55c08b7f2fc754334724de1b8f1c513fc2734bfb6592ecb5bc"}
+{"code":8,"name":"1.5.0","notes":"云端登录后，站内浏览的科目、题号、卷页及时间自动记入管理后台。识别正文另行授权。支持管理员开通账号和绑定 DeepSeek。","size":4292486,"sha256":"f0f5599382a8b6c93b5b9ef497260acf5cb5803e36b378a249bb8769bc8fcdef","patchSize":463246,"patchSha256":"bcf3318a06e81cfdf3f5e1cf0730efebf081eb214dfab753c600d2bdbb8195bc"}

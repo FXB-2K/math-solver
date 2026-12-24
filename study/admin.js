@@ -1,4 +1,5 @@
-import {request,diagnose,proof} from './cloud.js?v=6';
+import {request,diagnose,proof} from './cloud.js?v=nw7';
+import {initialMember} from './archive.js?v=nw8';
 // Deployment-specific public salt. Longer than any permitted member name.
 const adminScope='admin:278a0ef5d44d30f21a6fe335012fcc4a';
 const $=id=>document.getElementById(id);
@@ -31,14 +32,15 @@ async function run(fn){
  try{await fn();}catch(e){$('message').textContent=e.message;window.scrollTo(0,0);}
  finally{working=false;buttons.forEach(b=>b.disabled=false);$('check').disabled=checking;}
 }
-const time=n=>new Date(n).toLocaleString();
+const clock=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const time=n=>n?clock.format(n):'尚未连接';
 const subjects={math:'数学二',politics:'政治',english:'英语二',mine:'我的'};
 const actions={quick:'拍照与输入',browse:'浏览题库',solve:'生成解答',reuse:'复用历史',photo:'识别照片',read:'精读',review:'复习',quiz:'练习'};
 
 const tabs=Array.from(document.querySelectorAll('[data-panel]'));
 let panel='members',members=[],offset=0;
-Object.assign(actions,{square:'题目广场'});
-Object.assign(subjects,{general:'通用'});
+Object.assign(actions,{square:'题目广场',login:'进入自习室',legacy:'打开旧版题库',history:'查看学习历史详情',book:'打开数学整卷'});
+Object.assign(subjects,{general:'通用',history:'学习历史'});
 function button(text,fn,cls='soft'){
  const n=el('button',text,cls);n.type='button';n.onclick=()=>run(fn);return n;
 }
@@ -77,17 +79,19 @@ function binding(u){
  box.ontoggle=()=>{if(!box.open)key.value='';};
  return box;
 }
-for(const id of ['postSubject','activitySub'])options(id,'全部科目',Object.entries(subjects).slice(0,3));
+options('postSubject','全部科目',Object.entries(subjects).slice(0,3));
+options('activitySub','全部科目',Object.entries(subjects).filter(([s])=>s!=='general'));
 function showMembers(){
  const term=$('memberSearch').value.trim().toLowerCase();
  $('users').replaceChildren();
  for(const u of members.filter(m=>[m.name,m.nickname].some(value=>value?.toLowerCase().includes(term)))){
-   const x=article(u.name+'　'+(u.disabled?'已停用':'正常'),'注册 '+time(u.created)+'　最近连接 '+time(u.seen));
+   const x=article(u.name+'　'+(u.disabled?'已停用':'正常'),'注册 '+time(u.created)+'　最近连接 '+(u.seen?time(u.seen):'尚未登录'));
    x.append(el('small','最近登录 '+(u.last_login?time(u.last_login):'暂无记录')+'　登录 '+(u.logins||0)+' 次　同步 '+Math.max(0,u.rev-1)+' 次'));
    const line=el('div','','memberStats');
-   for(const s of ['发帖 '+u.posts,'反馈 '+u.tickets,...(u.consent?['浏览真题 '+u.viewed,'识别 '+u.photos,'解题 '+u.solves,'动态 '+u.actions,u.share_scans?'已分享识别文字':'未分享识别文字']:['未开启动态分享'])])line.append(el('span',s));
+   for(const s of ['发帖 '+u.posts,'反馈 '+u.tickets,'站内浏览 '+u.visits,'真题浏览 '+u.viewed,...(u.consent?['识别 '+u.photos,'解题 '+u.solves,u.share_scans?'已分享识别文字':'未分享识别文字']:['额外操作分享关闭'])])line.append(el('span',s));
+   if(u.last_view)x.append(el('small','最近浏览 '+time(u.last_view)));
    x.append(line,group(
-    button('查看动态',()=>{$('activityUser').value=u.name;$('activitySub').value=$('activityMode').value='';return selectPanel('activity');}),
+    button('查看动态',()=>{$('activityUser').value=u.name;$('activityDate').value=$('activitySub').value=$('activityMode').value='';return selectPanel('activity');}),
     button('查看反馈',()=>{$('ticketUser').value=u.name;$('ticketState').value='';return selectPanel('tickets');}),
     button(u.disabled?'恢复账号':'停用账号',async()=>{
      if(!confirm('更改「'+u.name+'」的云端访问权限？离线副本不受影响。'))return;
@@ -123,9 +127,15 @@ function pagination(target,more,at,fn){
  target.append(g);
 }
 function activity(r){
- const [s,a,no,part]=r.action.split(':');
- const label=actions[a]||a+' 年 · '+no+(part?' · 第 '+part+' 题':'');
- const x=article(r.name+' · '+subjects[s]+' · '+label,time(r.stamp));
+ const auto=r.action.startsWith('view:');
+ const [s,a,no,part,page]=r.action.replace(/^view:/,'').split(':');
+ let label=actions[a]||a+' 年 · '+(/^\d+$/.test(no)?'第 '+no+' 题':no)+(part?' · 第 '+part+' 题':'');
+ if(a==='mock')label=(no.startsWith('27')?'张宇':'李艳芳')+' 20'+no.slice(0,2)+' 第 '+no[2]+' 卷 · '+(part==='a'?'解析':'试题')+'第 '+page+' 页';
+ if(a==='post')label='浏览广场帖子 #'+no;
+ if(s==='mine'&&a==='quick')label='个人档案';
+ if(s==='history'&&a==='browse')label='查看记录列表';
+ const x=article(r.name+' · '+(subjects[s]||s)+' · '+label,time(r.stamp)+'　'+(auto?'站内浏览':'成员分享'));
+ if(a==='post')x.append(button('查看该帖',()=>{$('postQuery').value='#'+no;$('postSubject').value=$('postScope').value='';return selectPanel('posts');}));
  if(a==='photo')x.append(r.body?el('p',r.body):el('small','仅分享识别操作，无题目文字。'));
  if(no&&/^(math|english|politics)$/.test(s)&&/^20\d\d$/.test(a)){
    const d=el('details',''),preview=el('div','','record');
@@ -186,18 +196,48 @@ async function selectPanel(id,at=0){
  if(id==='members'||id==='solutions')return;
  const search=$('postQuery').value.trim();
  const [list,params,render]={
-  activity:['activityLog',{name:$('activityUser').value,subject:$('activitySub').value,mode:$('activityMode').value},activity],
+  activity:['activityLog',{name:$('activityUser').value,subject:$('activitySub').value,mode:$('activityMode').value,date:$('activityDate').value},activity],
   tickets:['ticketList',{name:$('ticketUser').value,state:$('ticketState').value},ticket],
   posts:['postList',{subject:$('postSubject').value,scope:$('postScope').value,...(/^#\d+$/.test(search)?{id:Number(search.slice(1))}:{search})},post]
  }[id];
- const box=$(list);box.replaceChildren();
+ const box=$(list);box.replaceChildren();box.scrollTop=0;
  const {rows,more}=await call(id,{...params,offset});
  for(const r of rows)box.append(render(r));
- if(!rows.length)box.append(el('p',id==='activity'?'暂无符合条件的分享记录。请核对成员的分享设置和筛选条件。':'暂无符合条件的记录。'));
+ if(!rows.length)box.append(el('p',id==='activity'?'暂无匹配记录。新版网站或 APP 联网登录后开始记录站内浏览。':'暂无符合条件的记录。'));
  pagination(box,more,at,n=>selectPanel(id,n));
 }
 for(const t of tabs)t.onclick=()=>run(()=>selectPanel(t.dataset.panel));
-for(const id of ['activityUser','activitySub','activityMode','ticketUser','ticketState','postSubject','postScope'])$(id).onchange=()=>run(()=>selectPanel(panel));
+for(const id of ['activityUser','activitySub','activityMode','activityDate','ticketUser','ticketState','postSubject','postScope'])$(id).onchange=()=>run(()=>selectPanel(panel));
+$('resetActivity').onclick=()=>run(()=>{
+ for(const id of ['activityDate','activityUser','activityMode','activitySub'])$(id).value='';
+ return selectPanel('activity');
+});
+$('showPass').onclick=()=>{
+ const show=$('newPass').type==='password';
+ $('newPass').type=show?'text':'password';$('showPass').textContent=show?'隐藏密码':'显示密码';
+};
+function resetCreate(){
+ $('createMember').reset();$('newPass').type='password';$('showPass').textContent='显示密码';
+}
+$('createBox').ontoggle=()=>{if(!$('createBox').open)resetCreate();};
+$('createMember').onsubmit=e=>{
+ e.preventDefault();if(working)return;
+ run(async()=>{
+  const name=$('newName').value.trim().normalize('NFC'),key=$('newKey').value.trim(),cap=$('newCap').valueAsNumber;
+  if(key&&!/^sk-[\w-]{12,240}$/.test(key))throw Error('请检查 DeepSeek API Key 格式。');
+  if(!confirm('创建账号「'+name+'」'+(key?'，同时绑定 DeepSeek，每日 '+cap+' 次，费用由密钥所属账户承担':'')+'？请确认已记好密码，后台无法找回。'))return;
+  const form=$('createMember');form.querySelectorAll('input').forEach(n=>n.disabled=true);
+  $('createSubmit').textContent=key?'验证并创建中…':'创建中…';
+  try{
+   const data=await initialMember(name,$('newPass').value);
+   $('newKey').value='';
+   const result=await call('create',{...data,...(key?{key,cap}:{})});
+   resetCreate();$('createBox').open=false;$('memberSearch').value=name;
+   $('message').textContent='账号「'+name+'」已创建'+(result.bound?'并绑定 DeepSeek':'')+'，可直接登录。';
+   try{await overview();}catch{$('message').textContent+='列表未刷新，请点击刷新。';}
+  }finally{form.querySelectorAll('input').forEach(n=>n.disabled=false);$('createSubmit').textContent='确认创建';}
+ });
+};
 $('postFind').onsubmit=e=>{e.preventDefault();run(()=>selectPanel('posts'));};
 $('memberSearch').oninput=showMembers;
 async function papers(){
@@ -237,5 +277,5 @@ $('leave').onclick=()=>location.reload();
 $('invite').onclick=()=>run(async()=>{$('code').textContent=(await call('invite')).code;await overview();});
 $('publish').onsubmit=e=>{e.preventDefault();if(!confirm('确认发布给全部成员？'))return;
  run(async()=>{await call('share',{id:$('paper').value,label:$('label').value,solution:$('solution').value});$('solution').value='';await dashboard();});};
-window.onpagehide=()=>{secret='';$('dashboard').hidden=true;};
+window.onpagehide=()=>{resetCreate();secret='';$('dashboard').hidden=true;};
 window.onpageshow=e=>{if(e.persisted)location.reload();};

@@ -69,6 +69,7 @@ export function save(){
  });
 }
 export async function finish(){
+ if(views.size)await Promise.race([Promise.allSettled([...views]),new Promise(ok=>setTimeout(ok,1800))]);
  await queue;
  if(profile?.cloud&&profile.token&&localStorage.getItem(profile.id+'.dirty')){
    await sync(profile);
@@ -106,6 +107,12 @@ export function boundRequest(body,signal){
  if(!boundAccess())throw Error('请先登录已绑定 DeepSeek 的账号。');
  return managedRequest(profile.token,profile.name,body,signal);
 }
+const views=new Set();
+export function logView(action){
+ if(!online())return;
+ const pending=cloudCall('/event',{action:'view:'+action}).catch(()=>{}).finally(()=>views.delete(pending));
+ views.add(pending);
+}
 export function logEvent(action,text){
  if(profile?.consent&&profile.token)cloudCall('/event',{action,...(profile.scans&&action.endsWith(':photo')?{text}:{} )}).catch(()=>{});
 }
@@ -127,6 +134,17 @@ async function sync(p){
    }catch(e){if(profile===p)$('syncStatus').textContent='本机已保存。'+e.message;}
  })();
  await p.syncing;p.syncing=null;
+}
+// Provision an empty compatible archive without logging the administrator in as the member.
+export async function initialMember(name,password){
+ name=name.trim().normalize('NFC');
+ if(!name||name.length>32||password.trim().length<8||password.length>128||/^sk-/i.test(name)||/^sk-/i.test(password)||/[\u0000-\u001f\u007f]/.test(name))
+  throw Error('请填写账号和至少 8 位独立密码，请勿使用 API Key。');
+ const salt=random(16),id='nw.cloud.1.'+encode(await crypto.subtle.digest('SHA-256',utf8.encode(name)));
+ const [token,key]=await Promise.all([proof(name,password),derive(password,salt)]);
+ const hash=await crypto.subtle.digest('SHA-256',utf8.encode(token));
+ const verifier=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+ return {name,verifier,box:await seal({id,key,salt},blank())};
 }
 export async function account(action,name,password,invite,consent){
  name=name.trim().normalize('NFC');
@@ -169,6 +187,7 @@ export async function account(action,name,password,invite,consent){
  localStorage.setItem(id,raw);localStorage.setItem(id+'.rev',String(rev));
  if(raw!==current)localStorage.removeItem(id+'.dirty');
  profile={cloud:true,id,key,salt,last:raw,name,token,rev,consent:!offline&&consent,scans,ai};
+ if(!offline)logView('mine:login');
  Object.assign(state,data);
  $('identity').textContent=name+' · 我的';$('owner').textContent=name;
  $('goal').value=state.goal;$('depth').value=state.depth;
@@ -200,7 +219,7 @@ export function initArchive(redraw,usesApiKey){
    $('consent').disabled=$('scans').disabled=true;
    try{
     await cloudCall('/consent',{consent,scans});Object.assign(p,{consent,scans});
-    notify(!consent?'已清除分享的学习动态和识别文字。':scans?'已开启识别文字分享。':'已分享学习动态，不包含识别文字。');
+    notify(!consent?'已清除额外分享的操作和识别文字，站内浏览记录仍保留。':scans?'已开启识别文字分享。':'已开启额外操作分享，不包含识别文字。');
    }catch(err){notify(err.message);}
    finally{
     $('consent').checked=p.consent;$('scans').checked=p.scans;

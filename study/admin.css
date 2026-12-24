@@ -34,3 +34,12 @@ body>header,main{max-width:1060px}
  #adminTabs{gap:4px}
  #adminTabs button{font-size:14px;padding:5px 8px}
 }
+
+#createBox{margin:16px 0;border:1px solid var(--line);padding:14px 16px;border-radius:14px;background:var(--field)}
+#createBox summary{color:var(--ink);font-weight:650;cursor:pointer}
+.createGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:14px}
+.createGrid label{font-size:14px;min-width:0}
+#dashboard .createGrid input{background:var(--panel)}
+#activityLog small{font-variant-numeric:tabular-nums}
+#dashboard #activityLog{max-height:65vh}
+@media(max-width:600px){.createGrid{grid-template-columns:minmax(0,1fr)}}

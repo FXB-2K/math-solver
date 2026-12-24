@@ -1,13 +1,13 @@
-import {library} from './book.js?v=7';
+import {library} from './book.js?v=nw8';
 import {printTools,solved} from './print.js?v=7';
-import {historyUI,reused} from './journal.js?v=nw7';
+import {historyUI,reused} from './journal.js?v=nw8';
 import {diagnose} from './cloud.js?v=nw7';
-import {initSocial} from './social.js?v=nw7';
+import {initSocial} from './social.js?v=nw8';
 
-import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw7';
-import {initArchive,finish,lock,notify,account,boundAccess} from './archive.js?v=nw7';
-import {courses} from './courses.js?v=nw7';
-import {initReading} from './reading.js?v=nw7';
+import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw8';
+import {initArchive,finish,lock,notify,account,boundAccess} from './archive.js?v=nw8';
+import {courses} from './courses.js?v=nw8';
+import {initReading} from './reading.js?v=nw8';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -136,8 +136,8 @@ $('updates').onclick=async()=>{
   const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
   if(!res.ok)throw Error();
   const latest=await res.json();
-  const current=window.NoWorries?.versionCode?.()||7;
-  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.4.0';
+  const current=window.NoWorries?.versionCode?.()||8;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.5.0';
   if(latest.code>current){
     const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
     a.textContent='下载安卓更新';out.append(a);

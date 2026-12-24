@@ -1,8 +1,8 @@
-import {worksheet} from './book.js?v=7';
+import {worksheet} from './book.js?v=nw8';
 import {printTools} from './print.js?v=7';
-import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw7';
-import {solveQuestions,structured} from './teacher.js?v=nw7';
-import {fingerprint,lookup,reused,store} from './journal.js?v=nw7';
+import {state,mark,notify,cloudCall,logView} from './archive.js?v=nw8';
+import {solveQuestions,structured} from './teacher.js?v=nw8';
+import {fingerprint,lookup,reused,store} from './journal.js?v=nw8';
 
 const $=id=>document.getElementById(id);
 const subjects={math:'数学二',english:'英语二',politics:'政治'};
@@ -145,7 +145,7 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
    return indexes[s];
  }
  async function visit(s,m,target){
-   sub=s;mode=m;notify();nav();logEvent(s+':'+m);
+   sub=s;mode=m;notify();nav();logView(s+':'+m);
    if((s==='math'||s==='politics')&&!bank()){
      if(s!==lastInput){detach();$('match').disabled=$('go').disabled||(!$('batch').hidden&&$('questions').querySelectorAll('input:checked').length!==1);}
      lastInput=s;
@@ -219,7 +219,7 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
      const info={subject:s,source:id+' · '+source,question:clean(q.stem||q.title||source),answer:clean(q.ans)};
      tools.row.append(button('反馈此题',()=>community.feedback(info)),button('发到广场',()=>community.post(info)));
      material.append(tools.row);
-     logEvent(id);
+     logView(id);
      if(!$('cloudTools').hidden&&!$('syncNow').disabled){
        const shared=el('div');material.append(shared);
        cloudCall('/shared',{id}).then(async data=>{
@@ -343,7 +343,7 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
      const d=details('第 '+item.no+' 题 · '+(item.stem||'选择答案'));
      d.id='item-'+itemId;
      const opts=item.opts?.map((v,i)=>['ABCD'[i],v])||q.subs;
-     d.ontoggle=()=>{if(d.open)logEvent(itemId);};
+     d.ontoggle=()=>{if(d.open)logView(itemId);};
      d.append(exercise(itemId,opts,item.ans,item.exp),button('反馈第 '+item.no+' 题',()=>community.feedback({source:itemId,subject:'english',question:item.stem||item.en||source,answer:item.ans})));material.append(d);
    }
    if(q.note)material.append(details('本节提示',q.note));

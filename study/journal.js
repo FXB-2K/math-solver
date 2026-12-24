@@ -1,5 +1,5 @@
 import {printTools,solved} from './print.js?v=7';
-import {state,save,notify,hasProfile,logEvent} from './archive.js?v=nw7';
+import {state,save,notify,hasProfile,logEvent,logView} from './archive.js?v=nw8';
 const $=id=>document.getElementById(id);
 const labels={english:'英语二',politics:'政治',math:'数学二'};
 const depths={answer:'答案',exam:'考试步骤',teach:'详细教学',draft:'草稿推演'};
@@ -59,6 +59,7 @@ export function historyUI({typeset,restore,community}){
    }
  }
  async function view(row){
+   logView(row.subject+':history');
    list.hidden=true;detail.hidden=false;detail.replaceChildren();
    const bar=el('div','','bar');
    bar.append(button('‹ 返回列表',show,'plain'),button('删除记录',()=>{
@@ -79,7 +80,7 @@ export function historyUI({typeset,restore,community}){
    pane.scrollTop=0;
    if(row.subject==='math')await typeset(detail).catch(()=>{});
  }
- $('historyBtn').onclick=()=>{logEvent('history:browse');show();pane.showModal();};
+ $('historyBtn').onclick=()=>{logView('history:browse');show();pane.showModal();};
  $('historyClose').onclick=()=>pane.close();
  $('historyFilter').onchange=$('historySearch').oninput=show;
 }

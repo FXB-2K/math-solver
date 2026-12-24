@@ -11,7 +11,7 @@
 #message{max-width:470px;margin:20px auto 0}
 #loginAdmin{margin-top:24px}
 </style>
-<script type="module" src="admin.js?v=6"></script><link rel="stylesheet" href="admin.css?v=6"></head>
+<script type="module" src="admin.js?v=8"></script><link rel="stylesheet" href="admin.css?v=8"></head>
 <body><header><strong class="wordmark">No worries</strong><a href="./">返回自习室 ↗</a></header>
 <main><div class="heading"><div class="eyebrow">NO WORRIES</div><h1>管理中心</h1></div>
 <p id="message" role="alert"></p>
@@ -28,10 +28,24 @@
 <nav id="adminTabs"><button data-panel="members">注册成员</button><button data-panel="activity">学习动态</button><button data-panel="tickets">反馈中心</button><button data-panel="posts">广场管理</button><button data-panel="solutions">共享解析</button></nav>
 <section id="members"><div class="bar"><h2>成员查询</h2><button id="invite">生成邀请码</button></div>
 <small id="inviteInfo"></small><div id="code"></div>
+<details id="createBox">
+ <summary>＋ 创建账号</summary>
+ <small>直接给成员开通，无需邀请码。请设置独立密码并妥善交给本人。管理员设置的密码也能解锁该成员的档案，不要使用其他平台密码。</small>
+ <form id="createMember" autocomplete="off">
+  <div class="createGrid">
+   <label>成员账号<input id="newName" maxlength="32" autocomplete="off" required placeholder="区分大小写"></label>
+   <label>登录密码<input id="newPass" type="password" minlength="8" maxlength="128" required autocomplete="new-password" placeholder="至少 8 位"></label>
+   <label>DeepSeek API Key（可选）<input id="newKey" type="password" autocomplete="off" maxlength="243" spellcheck="false" placeholder="留空可稍后绑定"></label>
+   <label>每日调用上限<input id="newCap" type="number" min="1" max="500" value="30" required></label>
+  </div>
+  <small>填写密钥后先验证再创建，费用由密钥持有人承担。每日次数按北京时间零点重置。</small>
+  <div class="flex"><button type="submit" id="createSubmit">确认创建</button><button type="button" id="showPass" class="soft">显示密码</button></div>
+ </form>
+</details>
 <input id="memberSearch" type="search" placeholder="输入账号名或昵称查找成员" aria-label="按账号或昵称查询"><div id="users"></div>
-<small>登录统计从此版本上线起记录，含注册时自动登录。旧版检查同步也可能计入。学习次数按近 30 天已分享的动态统计。</small></section>
-<section id="activity" hidden><h2>学习动态</h2><small>仅显示成员主动分享的记录，近 30 天全站最多 3000 条。识别文字需单独授权。点击真题查看题库原文。</small>
-<div class="controls"><select id="activityUser" aria-label="成员"></select><select id="activitySub" aria-label="科目"></select><select id="activityMode" aria-label="活动类型"><option value="">全部操作</option><option value="bank">真题浏览</option><option value="photo">拍照识别</option><option value="solve">解题</option></select></div>
+<small>登录统计从此版本上线起记录，含注册时自动登录。旧版检查同步也可能计入。浏览按近 30 天的站内记录统计，时间均为北京时间。</small></section>
+<section id="activity" hidden><h2>学习动态</h2><small>新版云端成员的站内浏览自动记录，时间为北京时间。近 30 天全站最多 3000 条。识别文字需成员另行分享。点击真题可看原文。记录中的时间为云端收到浏览事件的时间。</small>
+<div class="controls"><select id="activityUser" aria-label="成员"></select><select id="activitySub" aria-label="科目"></select><select id="activityMode" aria-label="活动类型"><option value="">全部操作</option><option value="views">站内浏览</option><option value="mock">模拟卷</option><option value="square">题目广场</option><option value="bank">真题浏览</option><option value="photo">拍照识别</option><option value="solve">解题</option></select><input id="activityDate" type="date" aria-label="按北京时间筛选日期"><button id="resetActivity" class="soft">清空筛选</button></div>
 <div id="activityLog"></div></section>
 <section id="tickets" hidden><h2>反馈中心</h2><div class="controls"><select id="ticketUser" aria-label="反馈成员"></select><select id="ticketState" aria-label="反馈状态"><option value="">全部状态</option><option>待处理</option><option>处理中</option><option>已解决</option><option>已关闭</option></select></div><div id="ticketList"></div></section>
 <section id="posts" hidden><h2>广场管理</h2><div class="controls"><select id="postSubject" aria-label="广场科目"></select><select id="postScope" aria-label="显示范围"><option value="">全部帖子</option><option value="hidden">仅已隐藏</option><option value="open">待解答</option></select></div>

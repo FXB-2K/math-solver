@@ -1,4 +1,4 @@
-import {online,cloudCall} from './archive.js?v=nw7';
+import {online,cloudCall,logView} from './archive.js?v=nw8';
 import {printTools} from './print.js?v=7';
 const $=id=>document.getElementById(id);
 function node(tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;}
@@ -12,11 +12,52 @@ async function read(path){
 export function library({loadMath,clearMath,typeset}){
  const pane=$('book'),list=$('leaves'),tools=$('bookTools'),pick=$('edition'),hint=$('bookHint'),bar=$('bookBar');
  new ResizeObserver(()=>pane.style.setProperty('--shelf',(bar.offsetHeight+12)+'px')).observe(bar);
- let serial=0,observer,current,mocks,kind;
+ let serial=0,observer,current,mocks,kind,visibility;
+ const dwell=new Map();
+ // Loaded or prefetched pages are not visits. Only count visible content after a short pause.
+ function watchReading(){
+  if(!online()||!pane.open)return;
+  const seen=new WeakSet();
+  visibility=new IntersectionObserver(entries=>{
+   for(const {target:card,isIntersecting} of entries){
+    clearTimeout(dwell.get(card));dwell.delete(card);
+    if(!isIntersecting||seen.has(card))continue;
+    const check=()=>{
+     dwell.delete(card);
+     if(!card.isConnected||!pane.open)return;
+     const rect=card.getBoundingClientRect(),lo=bar.getBoundingClientRect().bottom;
+     if(Math.min(rect.bottom,innerHeight)-Math.max(lo,rect.top)<55)return;
+     if(document.hidden||card.querySelector('img[hidden]')){
+      dwell.set(card,setTimeout(check,650));return;
+     }
+     seen.add(card);logView(card.dataset.visit);
+    };
+    dwell.set(card,setTimeout(check,750));
+   }
+  },{root:pane,rootMargin:'-'+(bar.offsetHeight+45)+'px 0px -55px 0px'});
+  for(const card of list.children)visibility.observe(card);
+ }
+ // The public legacy site receives no account identifiers or credentials.
+ let channel,channelId;
+ window.addEventListener('pagehide',()=>channel?.close());
  for(const a of document.querySelectorAll('.legacyLink')){
   a.href=legacy;if(window.NoWorries)a.target='_self';
+  a.addEventListener('click',()=>{
+   if(!online())return;
+   logView('math:legacy');
+   if(window.NoWorries||!window.BroadcastChannel)return;
+   if(!channel){
+    channelId=crypto.randomUUID();
+    channel=new BroadcastChannel('nw-reader-'+channelId);
+    channel.onmessage=({data})=>{
+     if(typeof data==='string'&&/^(math|english|politics):20\d\d:[a-z0-9]{1,8}$/.test(data))logView(data);
+    };
+   }
+   a.href=legacy+'#nw-reader='+channelId;
+  });
  }
  function clear(){
+  visibility?.disconnect();for(const timer of dwell.values())clearTimeout(timer);dwell.clear();
   ++serial;observer?.disconnect();clearMath(list);list.replaceChildren();tools.replaceChildren();
   hint.textContent='';pane.scrollTop=0;
  }
@@ -83,7 +124,7 @@ export function library({loadMath,clearMath,typeset}){
    }));
    for(const [i,q] of qs.entries()){
     const row=rows[i],card=node('article','','leaf'),head=node('div','','leafHead');
-    card.id='sheet-'+q.no;jump.add(new Option('第 '+q.no+' 题',card.id));
+    card.dataset.visit='math:'+y+':'+q.no;card.id='sheet-'+q.no;jump.add(new Option('第 '+q.no+' 题',card.id));
     const label=node('label'),c=node('input');c.type='checkbox';c.onchange=sync;checks.push(c);
     c.checked=String(n)===String(q.no);
     label.append(c,'第 '+q.no+' 题');head.append(label,node('small',q.sec+' · '+q.pts+' 分'));
@@ -98,6 +139,7 @@ export function library({loadMath,clearMath,typeset}){
     list.append(card);
    }
    sync();
+   if(online())logView('math:book');
    for(let tries=0;!window.MathJax?.startup?.promise&&tries<100&&serial===id;tries++)await new Promise(ok=>setTimeout(ok,80));
    if(serial!==id)return;
    if(!window.MathJax?.typesetPromise)await window.MathJax?.startup?.promise;
@@ -115,6 +157,7 @@ export function library({loadMath,clearMath,typeset}){
     if(n&&card.id==='sheet-'+n)card.scrollIntoView();
     await new Promise(ok=>setTimeout(ok,0));
    }
+   if(serial===id)watchReading();
   }catch(e){if(id===serial)hint.textContent=e.message;}
  }
  function mock(v,id){
@@ -144,6 +187,7 @@ export function library({loadMath,clearMath,typeset}){
   },{root:pane,rootMargin:'480px 0px'});
   for(const [idx,[w,h]] of v.pages.entries()){
    const leaf=node('article','','leaf facsimile'),head=node('div','','leafHead'),check=node('input'),label=node('label');
+   leaf.dataset.visit='math:mock:'+v.code+':'+(idx<v.split?'q:'+(idx+1):'a:'+(idx-v.split+1));
    leaf.dataset.idx=idx;leaf.id='scan-'+idx;jump.add(new Option(name(idx),leaf.id));
    check.type='checkbox';checks.push(check);check.onchange=sync;
    label.append(check,name(idx));head.append(label,node('small',v.title));
@@ -187,7 +231,7 @@ export function library({loadMath,clearMath,typeset}){
    });
    head.append(zoom,toggle);leaf.append(head,photo,edit);list.append(leaf);observer.observe(leaf);
   }
-  sync();
+  sync();watchReading();
  }
  const query=new URLSearchParams(location.search);
  if(query.has('book'))open('real',query.get('book'),query.get('q'));
