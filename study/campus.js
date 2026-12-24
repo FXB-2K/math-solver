@@ -116,14 +116,26 @@ $('localEntry').onclick=()=>{
 $('setKey').onclick=()=>{$('keyPane').showModal();credential.focus();};
 $('keyClose').onclick=()=>$('keyPane').close();
 $('keyPane').onclose=()=>{hideKey();$('error').textContent='';};
+window.nwNewVersion=version=>{
+ for(const id of ['loginUpdate','updates']){
+   $(id).textContent='更新至 '+version;
+   $(id).classList.add('newRelease');
+ }
+};
+if(window.NoWorries?.checkUpdate){
+ $('loginUpdate').hidden=false;
+ $('loginUpdate').onclick=() =>window.NoWorries.checkUpdate(true);
+ window.NoWorries.checkUpdate(false);
+}
 $('updates').onclick=async()=>{
+ if(window.NoWorries?.checkUpdate){window.NoWorries.checkUpdate(true);return;}
  const out=$('updateInfo');out.textContent='正在检查版本…';
  try{
   const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
   if(!res.ok)throw Error();
   const latest=await res.json();
-  const current=window.NoWorries?.versionCode?.()||5;
-  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.2.0';
+  const current=window.NoWorries?.versionCode?.()||6;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.3.0';
   if(latest.code>current){
     const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
     a.textContent='下载安卓更新';out.append(a);

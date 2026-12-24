@@ -1,1 +1,1 @@
-{"code":5,"name":"1.2.0","notes":"广场支持连续浏览、昵称与楼下回复。新增账号绑定 DeepSeek 和安卓系统连接通道。"}
+{"code":6,"name":"1.3.0","notes":"登录前即可检查更新。以后可在应用内优先下载增量包，校验后由系统确认安装。","size":4050407,"sha256":"b89562e1027277c2aaf5fd22ca4bfd02eb5b971a1db90ddaa00fccaf4c48b73c","patchSize":183541,"patchSha256":"8b6c7ffbc406c122cded016b3f5ef84f68e23e2ce0a72ed7ada3c32b1dce78c5"}

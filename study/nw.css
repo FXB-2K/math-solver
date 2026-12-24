@@ -1,4 +1,7 @@
 #login{padding:22px 0 50px}
+body:not(.welcome) #loginUpdate{display:none}
+#loginUpdate{font-size:14px;color:var(--gold);font-weight:600;white-space:nowrap;padding:6px 4px}
+#loginUpdate.newRelease:before,#updates.newRelease:before{content:"";display:inline-block;background:#f36d53;width:7px;height:7px;margin-right:5px;border-radius:50%;vertical-align:middle}
 #login .portal{padding:clamp(22px,2.5vw,34px)}
 #login .portalHeading{margin-bottom:15px}
 #account input{display:block;width:100%;min-width:0;background:#061727a6;color:white;border:1px solid #afcdd74d;border-radius:11px;font:inherit;font-size:16px;padding:10px 12px;margin:4px 0 13px}
