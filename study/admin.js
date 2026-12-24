@@ -1,8 +1,22 @@
-import {request} from './cloud.js?v=3';
+import {request,diagnose,proof} from './cloud.js?v=4';
+// Deployment-specific public salt. Longer than any permitted member name.
+const adminScope='admin:278a0ef5d44d30f21a6fe335012fcc4a';
 const $=id=>document.getElementById(id);
 let secret='';
 if(window.top!==window.self)throw Error('请直接打开管理中心');
 const call=(path,data)=>request('/admin/'+path,secret,data);
+let checking=false,working=false;
+async function checkConnection(){
+ if(checking||working)return;
+ checking=true;$('check').disabled=true;
+ $('connection').textContent='正在检测主线路和备用线路…';
+ try{$('connection').textContent=await diagnose();}
+ catch{$('connection').textContent='检测失败，请检查网络后再试。';}
+ finally{checking=false;$('check').disabled=working;}
+}
+$('check').onclick=checkConnection;
+$('enter').disabled=false;
+checkConnection();
 function el(tag,text,cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;}
 function row(id,title,subtitle,action,fn){
  const n=el('div','','entryRow'),desc=el('div','');desc.append(el('b',title),el('small',subtitle));n.append(desc);
@@ -10,10 +24,12 @@ function row(id,title,subtitle,action,fn){
  $(id).append(n);
 }
 async function run(fn){
+ if(working)return;
+ working=true;
  $('message').textContent='';
  const buttons=document.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
  try{await fn();}catch(e){$('message').textContent=e.message;window.scrollTo(0,0);}
- finally{buttons.forEach(b=>b.disabled=false);}
+ finally{working=false;buttons.forEach(b=>b.disabled=false);$('check').disabled=checking;}
 }
 const time=n=>new Date(n).toLocaleString();
 const subjects={math:'数学二',politics:'政治',english:'英语二',mine:'我的'};
@@ -46,7 +62,28 @@ async function papers(){
  }
 }
 $('subject').onchange=()=>run(papers);
-$('sign').onsubmit=e=>{e.preventDefault();secret=$('secret').value.trim();$('secret').value='';run(async()=>{await dashboard();await papers();});};
+$('secret').oninput=()=>{$('message').textContent='';};
+$('sign').onsubmit=e=>{
+ e.preventDefault();
+ if(working)return;
+ const value=$('secret').value.trim();
+ if(value.length<8||/^sk-/i.test(value)){
+   $('message').textContent='请输入至少 8 位管理员密码，请勿使用 DeepSeek 密钥。';
+   $('secret').select();return;
+ }
+ $('secret').value='';
+ run(async()=>{
+   $('enter').textContent='正在验证…';
+   try{secret=await proof(adminScope,value);await dashboard();}
+   catch(err){
+     secret='';
+     if(err.message==='登录信息无效或账号已停用')throw Error('云端已连接，管理员密码错误。请检查大小写后重试。');
+     throw err;
+   }finally{$('enter').textContent='进入后台';}
+   try{await papers();}
+   catch{$('paper').replaceChildren();throw Error('已登录，题库列表加载失败。可继续管理成员，或切换科目重新加载。');}
+ });
+};
 $('refresh').onclick=()=>run(dashboard);
 $('leave').onclick=()=>location.reload();
 $('invite').onclick=()=>run(async()=>{$('code').textContent=(await call('invite')).code;});

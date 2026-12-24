@@ -3,11 +3,25 @@
 <meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://no-worries-study.1024708333.workers.dev https://no-worries-fxb2k.pages.dev; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'">
 <title>No worries · 管理中心</title><link rel="stylesheet" href="study.css"><link rel="stylesheet" href="campus.css"><link rel="stylesheet" href="studio.css?v=1">
 <style>main,body>header{max-width:900px}input,select{max-width:100%;font:inherit;border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:10px;padding:11px;width:100%;margin:8px 0}#dashboard>section{padding:22px}#message{color:var(--err)}#code{user-select:all;overflow-wrap:anywhere;color:var(--ink)}.entryRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.entryRow small{margin:0}#loginAdmin{max-width:470px;margin:36px auto}#activityLog{max-height:380px;overflow:auto}.heading{border-radius:18px;margin-bottom:18px}</style>
-<script type="module" src="admin.js?v=3"></script></head>
+<style>
+#diagnostics{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:18px 0 0;border-top:1px solid var(--line);padding-top:14px}
+#connection{white-space:pre-line;line-height:1.7;font-size:14px}
+#diagnostics button{flex-shrink:0;font-size:14px}
+#message:empty{display:none}
+#message{max-width:470px;margin:20px auto 0}
+#loginAdmin{margin-top:24px}
+</style>
+<script type="module" src="admin.js?v=4"></script></head>
 <body><header><strong class="wordmark">No worries</strong><a href="./">返回自习室 ↗</a></header>
 <main><div class="heading"><div class="eyebrow">NO WORRIES</div><h1>管理中心</h1></div>
 <p id="message" role="alert"></p>
-<section id="loginAdmin"><form id="sign" autocomplete="off"><label>管理员密钥<input id="secret" type="password" autocomplete="off" required maxlength="64"></label><button class="wide">进入后台</button></form><small>管理员密钥与 DeepSeek API Key 相互独立。刷新后需重新登录。</small></section>
+<section id="loginAdmin">
+<form id="sign" autocomplete="off">
+<label>管理员密码<input id="secret" type="password" autocomplete="current-password" required maxlength="128" placeholder="输入管理员密码" spellcheck="false" autocapitalize="off"></label>
+<button class="wide" id="enter" disabled>进入后台</button></form>
+<small>请使用后台专用密码。刷新或退出后需重新登录。</small>
+<div id="diagnostics"><div role="status" id="connection">正在加载连接检测…</div><button type="button" class="soft" id="check" disabled>检测连接</button></div>
+<noscript>请启用 JavaScript 后刷新此页。</noscript></section>
 <div id="dashboard" hidden>
 <section><div class="bar"><h2 id="total"></h2><button id="refresh" class="plain">刷新</button><button id="leave" class="plain">退出</button></div>
 <div id="users"></div><div class="flex"><button id="invite">生成邀请码</button><small>一次有效，24 小时后过期</small></div><div id="code"></div></section>
