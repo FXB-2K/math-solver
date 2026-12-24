@@ -1,5 +1,6 @@
-import {request,diagnose,proof} from './cloud.js?v=nw7';
-import {initialMember} from './archive.js?v=nw8';
+import {request,diagnose,proof} from './cloud.js?v=nw9';
+import {accountPanel} from './account-panel.js?v=9';
+import {initialMember} from './archive.js?v=nw9';
 // Deployment-specific public salt. Longer than any permitted member name.
 const adminScope='admin:278a0ef5d44d30f21a6fe335012fcc4a';
 const $=id=>document.getElementById(id);
@@ -59,8 +60,8 @@ function binding(u){
  const key=el('input',''),cap=el('input','');
  key.type='password';key.autocomplete='off';key.placeholder=u.suffix?'更换时填写新密钥':'粘贴 sk- 开头的密钥';key.maxLength=243;
  key.setAttribute('aria-label','DeepSeek API Key');
- cap.type='number';cap.min=1;cap.max=500;cap.value=u.cap||30;cap.required=true;
- const label=el('label','每天最多调用次数（1 至 500）');label.append(cap);
+ cap.type='number';cap.min=1;cap.max=10000;cap.value=u.cap||30;cap.required=true;
+ const label=el('label','每天最多调用次数（1 至 10000）');label.append(cap);
  async function apply(action,enabled){
   const data={name:u.name,action,enabled,cap:cap.valueAsNumber};
   if(action!=='remove'&&!cap.reportValidity())return;
@@ -86,11 +87,12 @@ function showMembers(){
  $('users').replaceChildren();
  for(const u of members.filter(m=>[m.name,m.nickname].some(value=>value?.toLowerCase().includes(term)))){
    const x=article(u.name+'　'+(u.disabled?'已停用':'正常'),'注册 '+time(u.created)+'　最近连接 '+(u.seen?time(u.seen):'尚未登录'));
-   x.append(el('small','最近登录 '+(u.last_login?time(u.last_login):'暂无记录')+'　登录 '+(u.logins||0)+' 次　同步 '+Math.max(0,u.rev-1)+' 次'));
+   x.append(el('small','最近登录 '+(u.last_login?time(u.last_login):'暂无记录')+'　登录 '+(u.logins||0)+' 次　档案版本 '+u.rev));
    const line=el('div','','memberStats');
    for(const s of ['发帖 '+u.posts,'反馈 '+u.tickets,'站内浏览 '+u.visits,'真题浏览 '+u.viewed,...(u.consent?['识别 '+u.photos,'解题 '+u.solves,u.share_scans?'已分享识别文字':'未分享识别文字']:['额外操作分享关闭'])])line.append(el('span',s));
    if(u.last_view)x.append(el('small','最近浏览 '+time(u.last_view)));
    x.append(line,group(
+    button('账号信息与改密',()=>accountPanel({member:u})),
     button('查看动态',()=>{$('activityUser').value=u.name;$('activityDate').value=$('activitySub').value=$('activityMode').value='';return selectPanel('activity');}),
     button('查看反馈',()=>{$('ticketUser').value=u.name;$('ticketState').value='';return selectPanel('tickets');}),
     button(u.disabled?'恢复账号':'停用账号',async()=>{

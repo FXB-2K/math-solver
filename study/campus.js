@@ -1,13 +1,14 @@
-import {library} from './book.js?v=nw8';
+import {library} from './book.js?v=nw9';
 import {printTools,solved} from './print.js?v=7';
-import {historyUI,reused} from './journal.js?v=nw8';
-import {diagnose} from './cloud.js?v=nw7';
-import {initSocial} from './social.js?v=nw8';
+import {historyUI,reused} from './journal.js?v=nw9';
+import {diagnose} from './cloud.js?v=nw9';
+import {initSocial} from './social.js?v=nw9';
 
-import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw8';
-import {initArchive,finish,lock,notify,account,boundAccess} from './archive.js?v=nw8';
-import {courses} from './courses.js?v=nw8';
-import {initReading} from './reading.js?v=nw8';
+import {accountPanel} from './account-panel.js?v=9';
+import {hasPersonalKey,connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw9';
+import {initArchive,finish,lock,notify,account,boundAccess} from './archive.js?v=nw9';
+import {courses} from './courses.js?v=nw9';
+import {initReading} from './reading.js?v=nw9';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -81,6 +82,15 @@ function showBound(){
  $('boundInfo').hidden=false;$('useBound').hidden=false;
  $('boundInfo').textContent='已使用账号绑定的 DeepSeek · 每日上限 '+boundAccess().cap+' 次。题目和图片经云端转发，不保存转发内容。';
 }
+$('accountInfo').onclick=()=>accountPanel({usesApiKey,onUpdate(){
+ if(hasPersonalKey()){
+  $('useBound').hidden=!boundAccess();return;
+ }
+ if(boundAccess())showBound();
+ else{
+  $('setKey').textContent='连接 DeepSeek';$('boundInfo').hidden=$('useBound').hidden=true;
+ }
+}}).catch(e=>notify(e.message));
 $('useBound').onclick=()=>{disconnect();hideKey();showBound();$('keyPane').close();};
 $('join').onclick=()=>{
  const signup=$('signup');signup.hidden=!signup.hidden;
@@ -136,8 +146,8 @@ $('updates').onclick=async()=>{
   const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
   if(!res.ok)throw Error();
   const latest=await res.json();
-  const current=window.NoWorries?.versionCode?.()||8;
-  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.5.0';
+  const current=window.NoWorries?.versionCode?.()||9;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.6.0';
   if(latest.code>current){
     const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
     a.textContent='下载安卓更新';out.append(a);
@@ -217,7 +227,7 @@ function status(message,error=false){
 }
 function controls(){
  for(const el of document.querySelectorAll('#subjects button,#modes button,#identity,#bank button,#bank select,#find,#reader button,#reader input,#reader textarea,#sentence,#depth,#answer button,#reference button,#candidates button'))el.disabled=busy;
- for(const id of ['theme','historyBtn','regenerate','setKey','squareBtn','feedbackBtn','shareInput','reportInput'])$(id).disabled=busy;
+ for(const id of ['theme','accountInfo','historyBtn','regenerate','setKey','squareBtn','feedbackBtn','shareInput','reportInput'])$(id).disabled=busy;
  $('prevSentence').disabled=busy||$('sentence').selectedIndex<=0;
  $('nextSentence').disabled=busy||$('sentence').selectedIndex>=$('sentence').length-1;
  const batch=isBatch(),items=batch?selected():[input.value.trim()];

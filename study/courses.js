@@ -1,8 +1,8 @@
-import {worksheet} from './book.js?v=nw8';
+import {worksheet} from './book.js?v=nw9';
 import {printTools} from './print.js?v=7';
-import {state,mark,notify,cloudCall,logView} from './archive.js?v=nw8';
-import {solveQuestions,structured} from './teacher.js?v=nw8';
-import {fingerprint,lookup,reused,store} from './journal.js?v=nw8';
+import {state,mark,notify,cloudCall,logView} from './archive.js?v=nw9';
+import {solveQuestions,structured} from './teacher.js?v=nw9';
+import {fingerprint,lookup,reused,store} from './journal.js?v=nw9';
 
 const $=id=>document.getElementById(id);
 const subjects={math:'数学二',english:'英语二',politics:'政治'};

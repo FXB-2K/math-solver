@@ -11,7 +11,7 @@
 #message{max-width:470px;margin:20px auto 0}
 #loginAdmin{margin-top:24px}
 </style>
-<script type="module" src="admin.js?v=8"></script><link rel="stylesheet" href="admin.css?v=8"></head>
+<script type="module" src="admin.js?v=9"></script><link rel="stylesheet" href="admin.css?v=8"><link rel="stylesheet" href="account-panel.css?v=9"></head>
 <body><header><strong class="wordmark">No worries</strong><a href="./">返回自习室 ↗</a></header>
 <main><div class="heading"><div class="eyebrow">NO WORRIES</div><h1>管理中心</h1></div>
 <p id="message" role="alert"></p>
@@ -36,7 +36,7 @@
    <label>成员账号<input id="newName" maxlength="32" autocomplete="off" required placeholder="区分大小写"></label>
    <label>登录密码<input id="newPass" type="password" minlength="8" maxlength="128" required autocomplete="new-password" placeholder="至少 8 位"></label>
    <label>DeepSeek API Key（可选）<input id="newKey" type="password" autocomplete="off" maxlength="243" spellcheck="false" placeholder="留空可稍后绑定"></label>
-   <label>每日调用上限<input id="newCap" type="number" min="1" max="500" value="30" required></label>
+   <label>每日调用上限（1 至 10000）<input id="newCap" type="number" min="1" max="10000" value="30" required></label>
   </div>
   <small>填写密钥后先验证再创建，费用由密钥持有人承担。每日次数按北京时间零点重置。</small>
   <div class="flex"><button type="submit" id="createSubmit">确认创建</button><button type="button" id="showPass" class="soft">显示密码</button></div>

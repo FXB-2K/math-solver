@@ -1,4 +1,4 @@
-import {online,cloudCall,logView} from './archive.js?v=nw8';
+import {online,cloudCall,logView} from './archive.js?v=nw9';
 import {printTools} from './print.js?v=7';
 const $=id=>document.getElementById(id);
 function node(tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;}

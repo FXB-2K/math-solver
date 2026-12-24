@@ -106,10 +106,11 @@ export async function request(path,token,body={}){
  catch(e){
   if(!(e instanceof ConnectionError))throw e;
   active=undefined;
-  if(['/login','/admin/dashboard','/shared','/posts','/replies','/tickets','/status'].includes(path)){
+  if(['/login','/admin/dashboard','/shared','/posts','/replies','/tickets','/status','/account','/passwordSource'].includes(path)){
    const other=await choose(route);
    const result=await post(other);active=other;return result;
   }
+  if(path==='/password')throw Error('网络中断，无法确认改密结果。请联网用新密码登录核对，若未生效再用旧密码。');
   if(path==='/register')throw Error(e.message+'，无法确认注册结果。请先用同一账号和密码登录，确认后再决定是否重新注册。');
   throw Error(e.message+'，请检查网络和操作结果。');
  }

@@ -1,4 +1,4 @@
-import {cloudCall,online,logView} from './archive.js?v=nw8';
+import {cloudCall,online,logView} from './archive.js?v=nw9';
 const $=id=>document.getElementById(id);
 const labels={math:'数学',english:'英语',politics:'政治'};
 const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false});

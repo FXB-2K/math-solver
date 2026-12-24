@@ -1,5 +1,5 @@
 import {printTools,solved} from './print.js?v=7';
-import {state,save,notify,hasProfile,logEvent,logView} from './archive.js?v=nw8';
+import {state,save,notify,hasProfile,logEvent,logView} from './archive.js?v=nw9';
 const $=id=>document.getElementById(id);
 const labels={english:'英语二',politics:'政治',math:'数学二'};
 const depths={answer:'答案',exam:'考试步骤',teach:'详细教学',draft:'草稿推演'};

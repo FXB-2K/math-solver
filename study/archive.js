@@ -1,4 +1,4 @@
-import {request,proof,managedRequest} from './cloud.js?v=nw7';
+import {request,proof,managedRequest} from './cloud.js?v=nw9';
 // Local, encrypted learning records. The API credential never enters this module.
 const $=id=>document.getElementById(id);
 const utf8=new TextEncoder(),decoder=new TextDecoder();
@@ -136,16 +136,102 @@ async function sync(p){
  await p.syncing;p.syncing=null;
 }
 // Provision an empty compatible archive without logging the administrator in as the member.
+async function credentialHash(token){
+ const hash=await crypto.subtle.digest('SHA-256',utf8.encode(token));
+ return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+}
 export async function initialMember(name,password){
  name=name.trim().normalize('NFC');
  if(!name||name.length>32||password.trim().length<8||password.length>128||/^sk-/i.test(name)||/^sk-/i.test(password)||/[\u0000-\u001f\u007f]/.test(name))
   throw Error('请填写账号和至少 8 位独立密码，请勿使用 API Key。');
  const salt=random(16),id='nw.cloud.1.'+encode(await crypto.subtle.digest('SHA-256',utf8.encode(name)));
  const [token,key]=await Promise.all([proof(name,password),derive(password,salt)]);
- const hash=await crypto.subtle.digest('SHA-256',utf8.encode(token));
- const verifier=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+ const verifier=await credentialHash(token);
  return {name,verifier,box:await seal({id,key,salt},blank())};
 }
+
+export function localIdentity(){
+ const p=profile;
+ if(!p)throw Error('请先登录或解锁档案。');
+ return {name:p.name,cloud:!!p.cloud,offline:!!p.cloud&&!p.token,goal:state.goal,history:state.history.length,records:Object.keys(state.records).length};
+}
+export async function accountInfo(){
+ const p=profile,info=localIdentity();
+ if(!p.token)return info;
+ const server=await cloudCall('/account');
+ if(profile!==p)throw Error('账号已切换，请重新打开。');
+ p.ai=server.enabled?{cap:server.cap,used:server.used}:null;
+ return {...info,...server};
+}
+async function rekey(member,oldPassword,nextPassword){
+ const p=member?null:profile;
+ if(!member&&!p)throw Error('请先登录。');
+ const name=member||p.name,cloud=!!member||p.cloud;
+ if(p?.cloud&&!p.token)throw Error('请先联网登录后再修改密码。');
+ if(p?.failed)throw Error('本机档案有未保存的内容，请先备份后重新登录。');
+ const id=p?.id||'nw.cloud.1.'+encode(await crypto.subtle.digest('SHA-256',utf8.encode(name)));
+ const token=cloud?await proof(name,oldPassword):'';
+ if(p?.token&&p.token!==token)throw Error('当前密码不正确。');
+ if(p?.cloud){
+  await sync(p);
+  if(localStorage.getItem(id+'.dirty'))throw Error('请先完成同步，未改密。');
+ }
+ if(member&&localStorage.getItem(id+'.dirty'))throw Error('此浏览器有该账号未同步的内容，请先由成员同步。');
+ const source=member?await request('/passwordSource',token,{name}):{box:p.last,rev:p.rev};
+ // Preserve the full payload, including any fields not yet understood by this client.
+ let data;
+ try{
+  const box=JSON.parse(source.box),original=await derive(oldPassword,decode(box.salt));
+  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(box.iv),additionalData:utf8.encode(id)},original,decode(box.data));
+  data=JSON.parse(decoder.decode(raw));checked(data);
+ }catch{throw Error('当前密码错误或档案无法解密，未改密。');}
+ const salt=random(16);
+ const [key,newToken]=await Promise.all([derive(nextPassword,salt),cloud?proof(name,nextPassword):'']);
+ const box=await seal({key,id,salt},data);
+ const verifier=cloud?await credentialHash(newToken):null;
+ async function commit(){
+  if(p&&(profile!==p||p.last!==source.box||localStorage.getItem(id)!==source.box||localStorage.getItem(id+'.dirty')))
+   throw Error('本机档案发生变化。请先同步并重新登录。');
+  let rev;
+  if(cloud){
+   try{
+    ({rev}=await request('/password',token,{name,rev:source.rev,box,verifier}));
+   }catch(e){
+    if(!e.message.includes('无法确认改密结果'))throw e;
+    // A disconnected response may mean the server committed successfully. Only read back.
+    try{
+     const check=await request('/passwordSource',newToken,{name});
+     if(check.box!==box)throw Error();
+     rev=check.rev;
+    }catch{throw e;}
+   }
+  }
+  if(localStorage.getItem(id)===source.box&&!localStorage.getItem(id+'.dirty')){
+   try{
+    localStorage.setItem(id,box);
+    if(cloud)localStorage.setItem(id+'.rev',String(rev));
+   }catch{
+    if(!cloud)throw Error('本机存储空间不足，未修改密码。');
+    if(p)p.failed=true;
+    return '云端密码已更新，本机缓存写入失败，请用新密码重新登录。';
+   }
+  }else if(p){
+   if(!cloud)throw Error('本机档案已更新，未修改密码。');
+   p.failed=true;
+   return '云端密码已更新，本机还有其他修改，请先备份再用新密码登录。';
+  }
+  if(p&&profile===p)Object.assign(p,{key,salt,last:box,...(cloud?{token:newToken,rev}:{})});
+  return cloud?'已修改密码并重新加密档案。其他设备请使用新密码联网登录。':'已修改本机档案密码。';
+ }
+ return navigator.locks?await navigator.locks.request(id,commit):await commit();
+}
+export function changePassword(member,oldPassword,nextPassword){
+ if(member)return rekey(member,oldPassword,nextPassword);
+ const work=queue.then(()=>rekey(null,oldPassword,nextPassword));
+ queue=work.catch(()=>{});
+ return work;
+}
+
 export async function account(action,name,password,invite,consent){
  name=name.trim().normalize('NFC');
  if(!name||name.length>32||password.trim().length<8||/^sk-/i.test(name)||/^sk-/i.test(password))throw Error('请填写账号和至少 8 位独立密码，不要输入 API Key。');
@@ -283,7 +369,7 @@ export function initArchive(redraw,usesApiKey){
        data=checked(JSON.parse(decoder.decode(content)));
      }
      if($('workspace').hidden)return;
-     profile={id,key,salt,last:current};
+     profile={id,key,salt,last:current,name};
      if(action!=='unlock')await write(profile,data);
      Object.assign(state,data);
      $('identity').textContent=name+' · 我的档案';$('owner').textContent=name;

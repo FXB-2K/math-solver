@@ -1,7 +1,7 @@
-import {store,lookup,reused} from './journal.js?v=nw8';
-import {structured,solveQuestions,readPage} from './teacher.js?v=nw8';
+import {store,lookup,reused} from './journal.js?v=nw9';
+import {structured,solveQuestions,readPage} from './teacher.js?v=nw9';
 import {split,parseReading} from './reading-input.js?v=4';
-import {state,save,notify} from './archive.js?v=nw8';
+import {state,save,notify} from './archive.js?v=nw9';
 import {alignLesson,alignTranslation,repairLesson,roles} from './alignment.js?v=4';
 
 const $=id=>document.getElementById(id);

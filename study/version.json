@@ -1,1 +1,1 @@
-{"code":8,"name":"1.5.0","notes":"云端登录后，站内浏览的科目、题号、卷页及时间自动记入管理后台。识别正文另行授权。支持管理员开通账号和绑定 DeepSeek。","size":4292486,"sha256":"f0f5599382a8b6c93b5b9ef497260acf5cb5803e36b378a249bb8769bc8fcdef","patchSize":463246,"patchSha256":"bcf3318a06e81cfdf3f5e1cf0730efebf081eb214dfab753c600d2bdbb8195bc"}
+{"code":9,"name":"1.6.0","notes":"在「我的」查看账号资料、DeepSeek 今日用量和剩余次数，核对原密码后可修改密码并保留学习档案。","size":4296733,"sha256":"9057fe881aba93955f4308539a37272c73f67fd3d7bc62844e590fb1dc995d14","patchSize":467493,"patchSha256":"ccd1de55f241e229a597099fd93689b9de3bf6e907327815babd9d3bc9961161"}

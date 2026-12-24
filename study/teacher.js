@@ -1,5 +1,5 @@
-import {lookup,store,describe,subject,reused,fingerprint} from './journal.js?v=nw8';
-import {boundAccess,boundRequest} from './archive.js?v=nw8';
+import {lookup,store,describe,subject,reused,fingerprint} from './journal.js?v=nw9';
+import {boundAccess,boundRequest} from './archive.js?v=nw9';
 // A personal key stays in memory. Account-bound calls use the authenticated cloud service.
 const base='https://api.deepseek.com/v1/';
 const model='deepseek-flash';
@@ -21,6 +21,7 @@ const transcribe=String.raw`你负责从试卷照片提取全部可见题目。�
 没有题目时输出 {"questions":[]}。`;
 
 export function stop(){active?.abort();}
+export function hasPersonalKey(){return !!key;}
 export function usesApiKey(value){return !!key&&value.includes(key);}
 export function disconnect(){key='';stop();}
 export function describeError(e){
