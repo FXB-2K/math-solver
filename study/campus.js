@@ -1,10 +1,11 @@
-import {historyUI,reused} from './journal.js?v=3';
+import {historyUI,reused} from './journal.js?v=4';
 import {diagnose} from './cloud.js?v=3';
+import {initSocial} from './social.js?v=4';
 
-import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw3';
-import {initArchive,finish,lock,notify,account} from './archive.js?v=nw3';
-import {courses} from './courses.js?v=nw3';
-import {initReading} from './reading.js?v=nw3';
+import {connect,disconnect,stop,readPage,solveQuestions,savedAnswer,describeError,usesApiKey} from './teacher.js?v=nw4';
+import {initArchive,finish,lock,notify,account} from './archive.js?v=nw4';
+import {courses} from './courses.js?v=nw4';
+import {initReading} from './reading.js?v=nw4';
 const $=id=>document.getElementById(id);
 const credential=$('key'),login=$('login'),workspace=$('workspace');
 if(window.self!==window.top||!window.isSecureContext){
@@ -114,8 +115,8 @@ $('updates').onclick=async()=>{
   const res=await fetch('https://fxb-2k.github.io/math-solver/study/version.json?t='+Date.now(),{cache:'no-store',credentials:'omit'});
   if(!res.ok)throw Error();
   const latest=await res.json();
-  const current=window.NoWorries?.versionCode?.()||3;
-  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.0.2';
+  const current=window.NoWorries?.versionCode?.()||4;
+  out.textContent=latest.code>current?'发现新版 '+latest.name+' · '+latest.notes+' ':'已是最新版本 1.1.0';
   if(latest.code>current){
     const a=document.createElement('a');a.href='https://fxb-2k.github.io/math-solver/study/No-worries.apk?v='+Number(latest.code);
     a.textContent='下载安卓更新';out.append(a);
@@ -193,7 +194,7 @@ function status(message,error=false){
 }
 function controls(){
  for(const el of document.querySelectorAll('#subjects button,#modes button,#identity,#bank button,#bank select,#find,#reader button,#reader input,#reader textarea,#sentence,#depth,#answer button,#reference button,#candidates button'))el.disabled=busy;
- for(const id of ['theme','historyBtn','regenerate','setKey'])$(id).disabled=busy;
+ for(const id of ['theme','historyBtn','regenerate','setKey','squareBtn','feedbackBtn','shareInput','reportInput'])$(id).disabled=busy;
  $('prevSentence').disabled=busy||$('sentence').selectedIndex<=0;
  $('nextSentence').disabled=busy||$('sentence').selectedIndex>=$('sentence').length-1;
  const batch=isBatch(),items=batch?selected():[input.value.trim()];
@@ -561,11 +562,13 @@ function renderSteps(node,text,question){
    box.append(title,content,choices,extra);node.append(box);
  });
 }
+let answerContext={};
 async function send(regenerate=false){
  if(go.disabled)return;
  const batch=isBatch(),items=batch?selected():null;
  const numbers=Array.from(questions.querySelectorAll('input'),(box,i)=>box.checked?i+1:0).filter(Boolean);
  const question=batch?JSON.stringify(items):input.value.trim();
+ answerContext={subject:bank.subject(),source:sourceName||'DeepSeek 解答',batch:items,question};
  busy=true;controls();$('answer').hidden=false;
  $('answer').dataset.subject=bank.subject();
  clearMath(result);result.textContent='';
@@ -581,6 +584,7 @@ async function send(regenerate=false){
      result.append(part);
    },{regenerate,...answerOptions()});
    const warning=batch?splitSolutions(answer,items,numbers):'';
+   answerContext.answer=answer;
    if(!batch)renderSteps(result,answer,question);
    progress.className=warning?'warning':'';
    lastRequest=requestKey();$('regenerate').hidden=false;
@@ -607,7 +611,27 @@ $('allDraft').onclick=()=>draft(5);
 for(const b of $('miniQuiz').children)b.onclick=()=>{
  $('miniFeedback').textContent=b.textContent==='9'?'正确！(−6 ÷ 2)² = 9，因此 (x − 3)² + y² ≤ 9。':b.textContent==='3'?'还差一步，别忘了把一半的数平方。':'一次项系数为 −6，先除以 2，再平方。';
 };
-const bank=courses({run,setQuestion,typeset,clearMath,reading,attach,detach});
+const community=initSocial({openQuestion(r){
+ if(busy)return false;
+ if(r.subject==='english'){
+   if($('passage').value&&!confirm('将替换当前英文原文，继续吗？'))return false;
+   bank.visit('english','quick');reading.open(r.question);$('reader').scrollIntoView();
+ }else{
+   if(r.question.length>4000)throw Error('单题输入最多 4000 字，请复制部分题目。');
+   if(!setQuestion(r.question,'',''))return false;
+   bank.visit(r.subject,'quick');status('已填入广场题目 #'+r.id+'，核对后可自行发送。');$('review').scrollIntoView();
+ }
+ return true;
+}});
+const bank=courses({run,setQuestion,typeset,clearMath,reading,attach,detach,community});
+const currentInput=()=>({subject:bank.subject(),source:sourceName||'识别与输入',batch:isBatch()?selected():null,question:isBatch()?'':input.value.trim()});
+$('shareInput').onclick=()=>community.post(currentInput());
+$('reportInput').onclick=()=>community.feedback({...currentInput(),kind:'识别有误'});
+$('reportAnswer').onclick=()=>community.feedback(answerContext);
+$('postAnswer').onclick=()=>community.post(answerContext);
+const englishContext=()=>({subject:'english',question:$('sentenceText').textContent||$('passage').value,source:'英语精读'});
+$('shareEnglish').onclick=()=>community.post(englishContext());
+$('reportEnglish').onclick=()=>community.feedback({...englishContext(),kind:'翻译问题',answer:$('natural')?.textContent});
 $('match').onclick=()=>run(()=>bank.match(isBatch()?selected()[0]:input.value.trim()));
 const syncGoal=()=>{$('goalText').textContent=$('goal').value;};
 initArchive(()=>{syncGoal();reading.reset();bank.refresh();},usesApiKey);
@@ -616,7 +640,7 @@ $('depth').addEventListener('change',controls);
 $('historyPane').addEventListener('close',controls);
 $('subjects').addEventListener('click',controls);
 $('modes').addEventListener('click',controls);
-historyUI({typeset,restore(row){
+historyUI({typeset,community,restore(row){
  if(busy)return false;
  if(row.subject==='english'){
    if(row.kind==='lesson'&&!reading.restore(row))return false;
@@ -630,6 +654,7 @@ historyUI({typeset,restore(row){
  $('answer').hidden=row.kind!=='solve';$('regenerate').hidden=true;
  clearMath(result);result.replaceChildren();delete $('answer').dataset.subject;
  if(row.kind==='solve'){
+   answerContext={subject:row.subject,source:row.source||row.label,batch:row.batch,question:row.title,answer:row.text};
    $('answer').dataset.subject=row.subject;result.textContent=row.text;
    if(row.batch)splitSolutions(row.text,row.batch,row.batch.map((_,i)=>i+1));else renderSteps(result,row.text,row.title);
    $('progress').textContent='已恢复历史解答 · 未调用 AI。'+(row.source?'原参考资料为 '+row.source+'，再次生成前请重新选择参考。':'');

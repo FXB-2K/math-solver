@@ -100,8 +100,9 @@ export function cloudCall(path,body={}){
  if(!p?.token)return Promise.reject(Error('请先登录云端账号。'));
  return request(path,p.token,{...body,name:p.name});
 }
-export function logEvent(action){
- if(profile?.consent&&profile.token)cloudCall('/event',{action}).catch(()=>{});
+export function online(){return !!profile?.token;}
+export function logEvent(action,text){
+ if(profile?.consent&&profile.token)cloudCall('/event',{action,...(profile.scans&&action.endsWith(':photo')?{text}:{} )}).catch(()=>{});
 }
 async function sync(p){
  if(!p?.token||p!==profile)return;
@@ -132,7 +133,7 @@ export async function account(action,name,password,invite,consent){
    if(!/^[a-f0-9]{32}$/.test(invite))throw Error('请完整粘贴管理员生成的 32 位一次性邀请码。');
  }
  const offline=action==='offline',token=offline?'':await proof(name,password);
- let raw=current,rev=Number(localStorage.getItem(id+'.rev')),data=blank(),salt=random(16),key;
+ let raw=current,rev=Number(localStorage.getItem(id+'.rev')),data=blank(),salt=random(16),key,scans=false;
  if(action==='register'){
    if(current)throw Error('本机已有同名账号，请直接登录。');
    key=await derive(password,salt);
@@ -147,6 +148,7 @@ export async function account(action,name,password,invite,consent){
        throw e;
      }
      consent=!!remote.consent;
+     scans=consent&&!!remote.scans;
      if(dirty&&current&&rev!==remote.rev&&remote.box!==current){
        if(!confirm('本机和云端都有未合并的修改。确定使用云端版本覆盖本机吗？取消后可离线解锁并导出备份。'))throw Error('已取消覆盖，本机记录保留。');
        raw=remote.box;
@@ -160,12 +162,13 @@ export async function account(action,name,password,invite,consent){
  }
  localStorage.setItem(id,raw);localStorage.setItem(id+'.rev',String(rev));
  if(raw!==current)localStorage.removeItem(id+'.dirty');
- profile={cloud:true,id,key,salt,last:raw,name,token,rev,consent:!offline&&consent};
+ profile={cloud:true,id,key,salt,last:raw,name,token,rev,consent:!offline&&consent,scans};
  Object.assign(state,data);
  $('identity').textContent=name+' · 我的';$('owner').textContent=name;
  $('goal').value=state.goal;$('depth').value=state.depth;
  $('profileGate').hidden=true;$('profileActions').hidden=false;
  $('cloudTools').hidden=false;$('consent').checked=profile.consent;
+ $('scans').checked=scans;$('scans').disabled=!profile.consent;
  $('consent').disabled=$('syncNow').disabled=$('deleteAccount').disabled=offline;
  $('syncStatus').textContent=offline?'离线解锁 · 记录仅保存在本机':'已连接云端 · 加密同步';
  if(dirty&&!offline)await sync(profile);
@@ -181,17 +184,25 @@ export function initArchive(redraw,usesApiKey){
    await sync(profile);
    if(!localStorage.getItem(profile.id+'.dirty')){
      try{
-       const remote=await cloudCall('/login');
+       const remote=await cloudCall('/status');
        $('syncStatus').textContent=remote.rev===profile.rev?'已与云端一致':'云端有更新，请退出后重新登录。';
      }catch(e){notify(e.message);}
    }
  };
- $('consent').onchange=async e=>{
-   try{await cloudCall('/consent',{consent:e.target.checked});profile.consent=e.target.checked;}
-   catch(err){e.target.checked=!e.target.checked;notify(err.message);}
+ $('consent').onchange=$('scans').onchange=async()=>{
+   const p=profile,consent=$('consent').checked,scans=consent&&$('scans').checked;
+   $('consent').disabled=$('scans').disabled=true;
+   try{
+    await cloudCall('/consent',{consent,scans});Object.assign(p,{consent,scans});
+    notify(!consent?'已清除分享的学习动态和识别文字。':scans?'已开启识别文字分享。':'已分享学习动态，不包含识别文字。');
+   }catch(err){notify(err.message);}
+   finally{
+    $('consent').checked=p.consent;$('scans').checked=p.scans;
+    $('consent').disabled=false;$('scans').disabled=!p.consent;
+   }
  };
  $('deleteAccount').onclick=async()=>{
-   if(!confirm('永久删除此云端账号、学习记录和本机副本？其他离线设备上的旧副本需另行清理。'))return;
+   if(!confirm('永久删除此账号、学习记录、反馈、广场帖子及其讨论、收藏和本机副本？其他设备上的离线副本需另行清理。'))return;
    try{
     await queue;await cloudCall('/delete');
     for(const suffix of ['','.dirty','.rev'])localStorage.removeItem(profile.id+suffix);

@@ -1,0 +1,31 @@
+body>header,main{max-width:1060px}
+#dashboard #activity{position:static;transform:none;width:100%;max-width:100%;display:block;padding:18px;font-size:16px;box-shadow:var(--shadow)}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0 22px}
+#metrics>div{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px 20px}
+#metrics b{display:block;font:600 29px/1.45 system-ui;font-variant-numeric:tabular-nums;color:var(--ink)}
+#metrics small{margin:0}
+#adminTabs,.controls,#dashboard .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#adminTabs{margin-bottom:12px}
+#adminTabs button{flex:1 1 auto;padding:8px 12px;color:var(--muted);background:transparent}
+#adminTabs button[aria-pressed=true]{color:white;background:var(--accent)}
+.controls{margin:12px 0}
+.controls>*{flex:1 1 120px;margin:0}
+.controls button{flex:0 0 auto}
+#dashboard article{border-top:1px solid var(--line);padding:18px 0;overflow-wrap:anywhere}
+#dashboard article:last-child{padding-bottom:0}
+#dashboard article p,#dashboard .record{white-space:pre-wrap;background:var(--field);padding:14px;border-radius:12px;margin:10px 0;max-height:340px;overflow:auto;overflow-wrap:anywhere}
+#dashboard article b{color:var(--ink)}
+#dashboard .flex{margin:8px 0 0}
+#dashboard article button,#dashboard .paging button{font-size:14px;min-height:38px}
+#dashboard article textarea{min-height:84px}
+#dashboard section{border-radius:19px}
+#dashboard article summary{color:var(--ink);cursor:pointer}
+#dashboard select,#dashboard input,#dashboard textarea{min-width:0}
+#dashboard .memberStats{display:flex;gap:4px 15px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-top:8px}
+@media(max-width:620px){
+ #metrics{grid-template-columns:repeat(2,1fr);gap:8px}
+ #metrics>div{padding:10px 14px}
+ #dashboard>section{padding:14px}
+ #adminTabs{gap:4px}
+ #adminTabs button{font-size:14px;padding:5px 8px}
+}

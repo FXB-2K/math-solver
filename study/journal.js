@@ -1,4 +1,4 @@
-import {state,save,notify,hasProfile,logEvent} from './archive.js?v=nw3';
+import {state,save,notify,hasProfile,logEvent} from './archive.js?v=nw4';
 const $=id=>document.getElementById(id);
 const labels={english:'英语二',politics:'政治',math:'数学二'};
 const depths={answer:'答案',exam:'考试步骤',teach:'详细教学',draft:'草稿推演'};
@@ -24,7 +24,7 @@ export function store(row){
  }
  state.history=updated;save();
  $('historyStatus').textContent=hasProfile()?'已加入加密历史':'临时记录 · 退出后清除';
- logEvent(row.subject+':'+(row.kind==='photo'?'photo':row.kind==='lesson'?'read':'solve'));
+ logEvent(row.subject+':'+(row.kind==='photo'?'photo':row.kind==='lesson'?'read':row.kind==='quiz'?'quiz':'solve'),row.kind==='photo'?row.text:undefined);
 }
 export function describe(text,options,count){
  let title=text;
@@ -42,7 +42,7 @@ function el(tag,text,cls=''){
 function button(text,fn,cls='soft'){
  const n=el('button',text,cls);n.onclick=fn;return n;
 }
-export function historyUI({typeset,restore}){
+export function historyUI({typeset,restore,community}){
  const pane=$('historyPane'),list=$('sessions'),detail=$('savedAnswer');
  function show(){
    detail.replaceChildren();detail.hidden=true;list.hidden=false;list.replaceChildren();
@@ -69,11 +69,15 @@ export function historyUI({typeset,restore}){
    if(row.kind!=='photo')detail.append(el('div',row.title,'copy'));
    const value=el('div',row.text,'copy');
    detail.append(value);
+   const data={subject:row.subject,question:row.title,batch:row.batch,source:row.source||row.label,answer:row.kind==='photo'?'':row.text};
+   const tools=el('div','','flex');
+   tools.append(button('发布到广场',()=>community.post(data)),button('反馈此题',()=>community.feedback(data)));
+   detail.append(tools);
    if(['photo','lesson','solve'].includes(row.kind))detail.append(button(row.kind==='photo'?'恢复识别文字':row.kind==='lesson'?'恢复精读':'恢复完整解答',()=>{if(restore(row))pane.close();}));
    pane.scrollTop=0;
    if(row.subject==='math')await typeset(detail).catch(()=>{});
  }
- $('historyBtn').onclick=()=>{show();pane.showModal();};
+ $('historyBtn').onclick=()=>{logEvent('history:browse');show();pane.showModal();};
  $('historyClose').onclick=()=>pane.close();
  $('historyFilter').onchange=$('historySearch').oninput=show;
 }

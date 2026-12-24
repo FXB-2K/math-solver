@@ -29,6 +29,30 @@ dialog::backdrop{background:#020f1caa;backdrop-filter:blur(6px)}
 #savedAnswer .copy+.copy{padding:14px;background:var(--field);border-radius:12px}
 #workspace #historyBtn{min-height:40px}
 #profileActions{flex-wrap:wrap}
+#workspace #social{width:min(730px,96vw);max-height:90svh;overscroll-behavior:contain;padding-top:0}
+#workspace #social .socialTop{position:sticky;top:0;z-index:3;background:var(--panel);padding:12px 0 8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+#socialTitle{margin:0}
+#socialMessage{color:var(--ink);font-size:14px;white-space:pre-line}
+#social .topic{padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--field);margin:12px 0;overflow-wrap:anywhere}
+#social .topic p{white-space:pre-wrap;max-height:48svh;overflow:auto}
+#social .topic .flex{margin-bottom:0}
+#social .topic small{margin:0}
+#social .topicTitle{padding:8px 0;background:none;color:var(--text);font:600 17px/1.65 system-ui;text-align:left;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;width:100%}
+#social .flex>select,#social .flex>input{width:0;flex:1 1 84px}
+#social .caption{display:block;font-size:14px;color:var(--muted);margin:14px 0}
+#social .caption select,#social textarea{display:block;width:100%;margin:6px 0;font-size:16px;color:var(--text)}
+#social .flex button{padding:8px 12px;font-size:14px;min-height:39px}
+#social .flex button[aria-pressed=true]{background:var(--accent);color:white}
+#workspace .historybar{flex-wrap:wrap}
+@media(max-width:640px){
+ #workspace .historybar{gap:5px}
+ #workspace .historybar button{font-size:14px;padding:6px;min-height:40px}
+ #workspace .historybar #setKey{margin-left:auto}
+ #workspace #social{padding-inline:12px}
+ #workspace #social .flex{gap:6px}
+ #workspace #social .flex button{padding:6px 9px}
+ #workspace #social .flex select{font-size:14px;padding:8px 4px}
+}
 @media(max-width:920px){
  #login{padding:clamp(115px,22svh,235px) 0 28px;gap:18px}
  .panorama{background-size:auto,auto clamp(417px,61svh,720px)}

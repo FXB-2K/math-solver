@@ -10,9 +10,9 @@
 <link rel="icon" href="nw.png">
 <link rel="stylesheet" href="study.css">
 <link rel="stylesheet" href="campus.css">
-<script type="module" src="campus.js?v=nw3"></script>
+<script type="module" src="campus.js?v=nw4"></script>
 <link rel="stylesheet" href="studio.css?v=1">
-<link rel="stylesheet" href="nw.css?v=3">
+<link rel="stylesheet" href="nw.css?v=4">
 </head>
 <body class="welcome">
 <div class="panorama" aria-hidden="true"></div>
@@ -44,7 +44,7 @@
   <label>账号<input id="username" maxlength="32" required autocomplete="username" placeholder="你的账号"></label>
   <label>密码<input id="passcode" type="password" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="至少 8 位独立密码"></label>
   <div id="signup" hidden><label>一次性邀请码<input id="invite" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 32 位邀请码"></label>
-  <small>最多 10 人。账号名、登录时间和加密档案保存在云端，密码丢失无法找回。可在「我的」另行选择分享学习动态。</small></div>
+  <small>最多 10 人。账号名、登录时间、登录次数和加密档案保存在云端，密码丢失无法找回。可在「我的」另行选择分享学习动态。</small></div>
   <p id="authError" role="alert"></p>
   <button id="signIn" class="wide">登录</button>
   <div class="bar"><button id="join" type="button" class="plain">注册账号</button><button id="offline" type="button" class="plain">离线解锁</button><button id="testCloud" type="button" class="plain">检测连接</button></div>
@@ -83,7 +83,8 @@
  <button data-tab="politics"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h20L12 3 2 9zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>政治</button>
  <button data-tab="mine"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg>我的</button>
 </nav>
-<div class="bar historybar"><button class="soft" id="historyBtn">学习历史</button><small id="historyStatus" role="status"></small><button class="plain" id="setKey">连接 DeepSeek</button></div>
+<div class="bar historybar"><button class="soft" id="historyBtn">学习历史</button><button id="squareBtn">题目广场</button><button class="plain" id="feedbackBtn">反馈</button><small id="historyStatus" role="status"></small><button class="plain" id="setKey">连接 DeepSeek</button></div>
+<dialog id="social" aria-labelledby="socialTitle"><div class="bar socialTop"><h2 id="socialTitle"></h2><button class="plain" id="socialClose">关闭</button></div><div id="socialMessage" role="status"></div><div id="socialBody"></div></dialog>
 <dialog id="historyPane"><div class="bar"><h2>学习历史</h2><button class="plain" id="historyClose">关闭</button></div>
 <div class="filters"><input id="historySearch" type="search" placeholder="搜题目、答案、年份"><select id="historyFilter"><option value="">全部</option><option value="math">数学二</option><option value="english">英语二</option><option value="politics">政治</option></select></div>
 <small id="historyCount"></small><div id="sessions"></div><div id="savedAnswer" hidden></div></dialog>
@@ -153,6 +154,7 @@
 </div>
 <div id="reference" hidden></div>
 <button id="match" class="plain">匹配真题 · 本机检索</button>
+<div class="flex"><button id="shareInput" class="soft">发布到广场</button><button id="reportInput" class="plain">反馈识别问题</button></div>
 <div id="candidates" hidden></div>
 <button id="go" disabled>发送给 DeepSeek 解题</button>
 <small id="hint">仅发送上方文字，按 DeepSeek 的规则计费。每次独立提问。</small>
@@ -206,6 +208,7 @@ $=x^2-2x+1$
  </div>
  <p id="sentenceText" lang="en"></p>
  <button class="wide" id="analyze">分析这句话</button>
+ <div class="flex"><button id="shareEnglish" class="soft">发布到广场</button><button id="reportEnglish" class="plain">反馈翻译问题</button></div>
  <small>仅将所选句子和相邻两句作为语境发送给 DeepSeek，按量计费。示例和本次已分析的同一句可重复查看。</small>
  </div>
  <div class="studyPane"><div id="lesson"></div>
@@ -224,6 +227,8 @@ $=x^2-2x+1$
 <section id="answer" hidden>
  <div class="bar"><h2>DeepSeek 解答</h2><button class="plain" id="back">返回核对题目 ↑</button></div>
  <button class="plain" id="regenerate" hidden>重新生成 · 按量计费</button>
+ <button class="soft" id="reportAnswer">反馈这份解答</button>
+ <button class="plain" id="postAnswer">分享到广场</button>
 <small id="progress" role="status"></small><div id="result"></div>
 </section>
 </div>
@@ -249,10 +254,12 @@ $=x^2-2x+1$
   <div id="cloudTools" hidden>
    <small id="syncStatus"></small><button id="syncNow" class="plain">检查同步</button>
    <label class="opt"><input id="consent" type="checkbox">向管理员分享科目、真题编号、操作类型和时间</label>
-   <small>可随时关闭并删除以上动态。不会分享私人题目正文或照片。</small>
+   <label class="opt"><input id="scans" type="checkbox" disabled>另向管理员分享之后拍照识别的题目原文（含英语文章）</label>
+   <small>默认关闭。仅管理员可见，保留近 30 天、全站最多 3000 条。关闭相应开关会删除已分享的动态或文字。不上传原图，不自动发布到广场。</small>
+   <div class="flex"><button id="myTickets" class="soft">我的反馈</button><button id="myStars" class="soft">广场收藏</button></div>
    <button class="plain" id="deleteAccount">注销云端账号</button>
   </div>
-  <div class="bar"><small>No worries · 1.0.2</small><button class="plain" id="updates">检查更新</button></div>
+  <div class="bar"><small>No worries · 1.1.0</small><button class="plain" id="updates">检查更新</button></div>
   <small id="updateInfo" role="status"></small>
   <div class="flex" id="profileActions" hidden><button id="backup" class="soft">导出加密备份</button><button id="switch" class="plain">退出并换人</button></div>
   <small>加密保存练习记录、识别文字、已完成的答案与精读。原图和 API Key 不进入档案。</small>

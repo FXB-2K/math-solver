@@ -1,6 +1,6 @@
-import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw3';
-import {solveQuestions,structured} from './teacher.js?v=nw3';
-import {fingerprint,lookup,reused,store} from './journal.js?v=3';
+import {state,mark,notify,cloudCall,logEvent} from './archive.js?v=nw4';
+import {solveQuestions,structured} from './teacher.js?v=nw4';
+import {fingerprint,lookup,reused,store} from './journal.js?v=4';
 
 const $=id=>document.getElementById(id);
 const subjects={math:'数学二',english:'英语二',politics:'政治'};
@@ -79,7 +79,7 @@ function pairs(s){
  for(let i=0;i<s.length-1;i++)result.add(s.slice(i,i+2));
  return result;
 }
-export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach}){
+export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach,community}){
  let sub='math',mode='quick',serial=0;
  const year=$('year'),find=$('find'),paper=$('paper'),material=$('material');
  const years={},queries={},selected={};
@@ -211,6 +211,8 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
      const source=y+' 年'+subjects[s]+' · '+(q.short||'第 '+q.no+' 题');
      material.append(el('h3',source),el('small',q.title+' · '+q.pts+' 分'));
      const tools=studyControls(id);
+     const info={subject:s,source:id+' · '+source,question:clean(q.stem||q.title||source),answer:clean(q.ans)};
+     tools.row.append(button('反馈此题',()=>community.feedback(info)),button('发到广场',()=>community.post(info)));
      material.append(tools.row);
      logEvent(id);
      if(!$('cloudTools').hidden&&!$('syncNow').disabled){
@@ -322,7 +324,8 @@ export function courses({run,setQuestion,typeset,clearMath,reading,attach,detach
      const d=details('第 '+item.no+' 题 · '+(item.stem||'选择答案'));
      d.id='item-'+itemId;
      const opts=item.opts?.map((v,i)=>['ABCD'[i],v])||q.subs;
-     d.append(exercise(itemId,opts,item.ans,item.exp));material.append(d);
+     d.ontoggle=()=>{if(d.open)logEvent(itemId);};
+     d.append(exercise(itemId,opts,item.ans,item.exp),button('反馈第 '+item.no+' 题',()=>community.feedback({source:itemId,subject:'english',question:item.stem||item.en||source,answer:item.ans})));material.append(d);
    }
    if(q.note)material.append(details('本节提示',q.note));
  }

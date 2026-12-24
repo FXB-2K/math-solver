@@ -11,7 +11,7 @@
 #message{max-width:470px;margin:20px auto 0}
 #loginAdmin{margin-top:24px}
 </style>
-<script type="module" src="admin.js?v=4"></script></head>
+<script type="module" src="admin.js?v=5"></script><link rel="stylesheet" href="admin.css?v=5"></head>
 <body><header><strong class="wordmark">No worries</strong><a href="./">返回自习室 ↗</a></header>
 <main><div class="heading"><div class="eyebrow">NO WORRIES</div><h1>管理中心</h1></div>
 <p id="message" role="alert"></p>
@@ -23,10 +23,20 @@
 <div id="diagnostics"><div role="status" id="connection">正在加载连接检测…</div><button type="button" class="soft" id="check" disabled>检测连接</button></div>
 <noscript>请启用 JavaScript 后刷新此页。</noscript></section>
 <div id="dashboard" hidden>
-<section><div class="bar"><h2 id="total"></h2><button id="refresh" class="plain">刷新</button><button id="leave" class="plain">退出</button></div>
-<div id="users"></div><div class="flex"><button id="invite">生成邀请码</button><small>一次有效，24 小时后过期</small></div><div id="code"></div></section>
-<section><h2>近期学习动态</h2><small>仅显示主动开启分享的成员近 30 天内的最近 120 条动态。关闭分享会清除已上传动态。</small><div id="activityLog"></div></section>
-<section><h2>共享解析</h2><small>仅发布已核对且有权分享的内容，所有云端成员均可查看。发布到同一题将替换旧版。</small>
+<div class="bar"><h2 id="total"></h2><div class="flex"><button id="refresh" class="soft">刷新</button><button id="leave" class="plain">退出</button></div></div>
+<div id="metrics"></div>
+<nav id="adminTabs"><button data-panel="members">注册成员</button><button data-panel="activity">学习动态</button><button data-panel="tickets">反馈中心</button><button data-panel="posts">广场管理</button><button data-panel="solutions">共享解析</button></nav>
+<section id="members"><div class="bar"><h2>成员查询</h2><button id="invite">生成邀请码</button></div>
+<small id="inviteInfo"></small><div id="code"></div>
+<input id="memberSearch" type="search" placeholder="输入账号名查找成员" aria-label="按账号查询"><div id="users"></div>
+<small>登录统计从此版本上线起记录，含注册时自动登录。旧版检查同步也可能计入。学习次数按近 30 天已分享的动态统计。</small></section>
+<section id="activity" hidden><h2>学习动态</h2><small>仅显示成员主动分享的记录，近 30 天全站最多 3000 条。识别文字需单独授权。点击真题查看题库原文。</small>
+<div class="controls"><select id="activityUser" aria-label="成员"></select><select id="activitySub" aria-label="科目"></select><select id="activityMode" aria-label="活动类型"><option value="">全部操作</option><option value="bank">真题浏览</option><option value="photo">拍照识别</option><option value="solve">解题</option></select></div>
+<div id="activityLog"></div></section>
+<section id="tickets" hidden><h2>反馈中心</h2><div class="controls"><select id="ticketUser" aria-label="反馈成员"></select><select id="ticketState" aria-label="反馈状态"><option value="">全部状态</option><option>待处理</option><option>处理中</option><option>已解决</option><option>已关闭</option></select></div><div id="ticketList"></div></section>
+<section id="posts" hidden><h2>广场管理</h2><div class="controls"><select id="postSubject" aria-label="广场科目"></select><select id="postScope" aria-label="显示范围"><option value="">全部帖子</option><option value="hidden">仅已隐藏</option><option value="open">待解答</option></select></div>
+<form class="controls" id="postFind"><input type="search" id="postQuery" maxlength="100" placeholder="题目、说明或 #编号"><button>查询</button></form><div id="postList"></div></section>
+<section id="solutions" hidden><h2>共享解析</h2><small>仅发布已核对且有权分享的内容，所有云端成员均可查看。发布到同一题将替换旧版。</small>
 <form id="publish"><select id="subject"><option value="math">数学二</option><option value="politics">政治</option><option value="english">英语二</option></select>
 <select id="paper" required></select><input id="label" maxlength="100" placeholder="解析标题" required><textarea id="solution" rows="6" placeholder="填写审核后的解答" maxlength="60000" required></textarea>
 <button>发布解析</button></form><div id="shared"></div></section></div></main></body></html>
