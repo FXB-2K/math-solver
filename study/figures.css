@@ -1,0 +1,14 @@
+.nwFig{width:min(100%,510px);margin:16px auto;break-inside:avoid;scroll-margin-block:95px;text-align:center}
+.nwFig>button{display:block;width:100%;padding:6px;border:1px solid #d9e4e5;border-radius:12px;background:#fff;color:#167064;cursor:zoom-in;overflow:hidden}
+.nwFig>button:hover{background:#f4fbfa;border-color:#4aa795}
+.nwFig>button img,.nwZoom img{display:block;height:auto;width:100%;max-width:none;max-height:none;border-radius:0;margin:0;background:#fff}
+.nwFig figcaption{font-size:13px;line-height:1.55;margin:6px 0;opacity:.82}
+dialog.nwZoom{position:fixed;inset:0;margin:auto;padding:0;border:0;width:min(94vw,920px);max-width:94vw;border-radius:15px;color:#163646;background:white;max-height:95vh}
+dialog.nwZoom::backdrop{background:#051829c9}
+.nwZoom>div:first-child{display:flex;align-items:center;gap:4px;padding:8px;background:#ebf4f4}
+.nwZoom>div:last-child{max-height:calc(92vh - 64px);overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom}
+.nwZoom button{background:#fff;color:#164941;font:600 14px/1.3 system-ui;border:0;border-radius:9px;min-height:42px;min-width:0;padding:6px 10px;cursor:pointer}
+.nwZoom button:last-child{margin-left:auto;background:#086355;color:white}
+.nwZoom button:disabled{opacity:.45}
+.nwZoom img{cursor:zoom-in}
+@media print{.nwFig figcaption,.nwZoom{display:none}}

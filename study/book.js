@@ -1,10 +1,10 @@
 import {online,cloudCall,logView} from './archive.js?v=nw9';
-import {printTools} from './print.js?v=7';
+import {printTools} from './print.js?v=10';
 const $=id=>document.getElementById(id);
 function node(tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;}
 function btn(text,click){const b=node('button',text,'soft');b.type='button';b.onclick=click;return b;}
 const clean=v=>String(v||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?(b|em|span)(\s[^>]*)?>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&').trim();
-export const worksheet=(q,y)=>({title:y+' 年 · 第 '+q.no+' 题　'+q.title,stem:clean(q.stem),ans:clean(q.ans),steps:q.steps.map(clean),numbered:true,facts:(q.fxs||[]).map(clean)});
+export const worksheet=(q,y)=>({title:y+' 年 · 第 '+q.no+' 题　'+q.title,figure:q.figure,stem:clean(q.stem),ans:clean(q.ans),steps:q.steps.map(clean),numbered:true,facts:(q.fxs||[]).map(clean)});
 const legacy='https://fxb-2k.github.io/math-solver/index.html?app=1&tab=tiku';
 async function read(path){
  const res=await fetch(path,{credentials:'omit'});if(!res.ok)throw Error('题库暂时不可用，请稍后重试。');return res.json();
@@ -102,7 +102,7 @@ export function library({loadMath,clearMath,typeset}){
   hint.textContent='正在加载…';current=pick.value;
   try{
    if(kind==='mock')return mock(mocks.find(v=>v.code===current),id);
-   const {qs,y}=await read('../data/math/y'+current+'.json');
+   const {qs,y}=await read('../data/math/y'+current+'.json?v=10');
    if(id!==serial)return;
    const rows=qs.map(q=>worksheet(q,y)),checks=[];
    hint.textContent=(y>=2024?'仅收录第 17–22 题':'共 '+rows.length+' 题')+' · 向下滑动连看，解析不调用 AI。勾选后仅导出选中题目。';
@@ -129,6 +129,7 @@ export function library({loadMath,clearMath,typeset}){
     c.checked=String(n)===String(q.no);
     label.append(c,'第 '+q.no+' 题');head.append(label,node('small',q.sec+' · '+q.pts+' 分'));
     card.append(head,node('h3',q.title),node('div',row.stem,'leafStem'));
+    if(row.figure)card.append(NWFigures.render(row.figure));
     const notes=node('details');notes.open=true;
     notes.append(node('summary','答案与分步解析'),node('div',row.ans,'leafAnswer'));
     for(const [i,s] of row.steps.entries()){

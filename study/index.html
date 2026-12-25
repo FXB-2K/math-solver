@@ -10,7 +10,9 @@
 <link rel="icon" href="nw.png">
 <link rel="stylesheet" href="study.css">
 <link rel="stylesheet" href="campus.css">
-<script type="module" src="campus.js?v=nw9"></script>
+<link rel="stylesheet" href="figures.css?v=10">
+<script src="figures.js?v=10"></script>
+<script type="module" src="campus.js?v=nw10"></script>
 <link rel="stylesheet" href="studio.css?v=1">
 <link rel="stylesheet" href="nw.css?v=6">
 <link rel="stylesheet" href="book.css?v=7">
@@ -22,7 +24,7 @@
  <circle cx="20" cy="20" r="17.5" stroke="currentColor" stroke-width="1.5"/>
  <path d="M3 24 13 12l7 10 7-10 10 12M6 29l7-8 7 9 7-9 7 8" stroke="currentColor" stroke-linejoin="round" stroke-width="2.2"/>
  <path d="m20 6 1.5 4.4L26 12l-4.5 1.5L20 18l-1.5-4.5L14 12l4.5-1.6Z" fill="currentColor"/></svg>No worries</strong>
- <a id="library" href="No-worries-1.6.0.apk" download>下载安卓版 ↗</a>
+ <a id="library" href="No-worries-1.6.1.apk" download>下载安卓版 ↗</a>
  <button class="plain" id="loginUpdate" hidden>检查更新</button>
  <div class="tools">
   <button class="plain" id="theme" aria-label="切换明暗主题" title="切换明暗主题"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg></button>
@@ -150,7 +152,8 @@
  <div id="questions"></div>
 </div>
 <div id="single">
-<textarea id="input" rows="3" autocomplete="off" aria-label="题目文字" placeholder="识别结果会填到这里，也可以直接输入题目"></textarea>
+<div id="inputFigure"></div>
+  <textarea id="input" rows="3" autocomplete="off" aria-label="题目文字" placeholder="识别结果会填到这里，也可以直接输入题目"></textarea>
 <div id="mathPreview" hidden></div>
 <math-field id="formula" hidden></math-field>
 </div>
@@ -208,6 +211,7 @@ $=x^2-2x+1$
   <button class="plain" id="removeArticle">移除</button>
   <small>将上方照片发给 DeepSeek 识别，按量计费。请先遮住个人信息。</small>
  </div>
+ <div id="writingFigure"></div>
  <textarea id="passage" rows="4" aria-label="英文原文" placeholder="粘贴英文，或从上方真题中选取一段" maxlength="18000" autocomplete="off"></textarea>
  <label for="sentence">选择要分析的句子</label>
  <div class="sentenceNav" id="sentenceNav">
@@ -268,7 +272,7 @@ $=x^2-2x+1$
    <div class="flex"><button id="myTickets" class="soft">我的反馈</button><button id="myStars" class="soft">广场收藏</button></div>
    <button class="plain" id="deleteAccount">注销云端账号</button>
   </div>
-  <div class="bar"><small>No worries · 1.6.0</small><button class="plain" id="updates">检查更新</button></div>
+  <div class="bar"><small>No worries · 1.6.1</small><button class="plain" id="updates">检查更新</button></div>
   <small id="updateInfo" role="status"></small>
   <div class="flex" id="profileActions" hidden><button id="accountInfo" class="soft">账号信息与改密</button><button id="backup" class="soft">导出加密备份</button><button id="switch" class="plain">退出并换人</button></div>
   <small>加密保存练习记录、识别文字、已完成的答案与精读。原图和 API Key 不进入档案。</small>

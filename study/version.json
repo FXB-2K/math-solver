@@ -1,1 +1,1 @@
-{"code":9,"name":"1.6.0","notes":"在「我的」查看账号资料、DeepSeek 今日用量和剩余次数，核对原密码后可修改密码并保留学习档案。","size":4296733,"sha256":"9057fe881aba93955f4308539a37272c73f67fd3d7bc62844e590fb1dc995d14","patchSize":467493,"patchSha256":"ccd1de55f241e229a597099fd93689b9de3bf6e907327815babd9d3bc9961161"}
+{"code":10,"name":"1.6.1","notes":"补齐数学二题图和英语二大作文图表，可点图放大、离线查看并随题导出。","size":5393114,"sha256":"e7809ced0ee9f6aa6a2b8241ac3c315ef925548840a1d8797bc675d2dd007dfd","patchSize":2149137,"patchSha256":"c629b3115ffa5f437d2ec58674a18ed2d9055705bf8adb03a291d8225aadc850"}

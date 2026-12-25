@@ -47,6 +47,13 @@ async function parts(s){
  if(end<s.length)runs.push({text:s.slice(end)});
  return runs;
 }
+async function diagram(fig){
+ const img=await image(NWFigures.src(fig));
+ const c=canvas(img.naturalWidth,img.naturalHeight);
+ c.getContext('2d').drawImage(img,0,0);
+ const k=Math.min(366/c.width,324/c.height);
+ return {w:c.width*k,h:c.height*k,img:c,bytes:decode(c.toDataURL()),ext:'png'};
+}
 async function scan(part){
  const src=await part.read(),img=await image(src);
  let bytes=decode(src),photo=img;
@@ -83,7 +90,7 @@ async function pdf(title){
   const header=kind==='title',bold=!!kind,size=header?16:kind?12:11.5;
   if(header){await space(82);y+=6;}
   if(kind==='scan'){if(y>70){await finish();start();}}
-  const line=[];let x=0,h=size+4;
+  const line=[];let x=kind==='figure'?(491-runs[0].w)/2:0,h=size+4;
   async function flush(){
    if(!line.length)return;
    await space(h+4);font(size,bold);g.fillStyle='#'+(bold?accent:ink);
@@ -94,12 +101,14 @@ async function pdf(title){
    y+=h+5;x=0;h=size+4;line.length=0;
   }
   for(const run of runs){
-   const chunks=run.img?[run]:Array.from(run.text,t=>({text:t}));
+   const chunks=run.img?[run]:Array.from(run.text.matchAll(/[A-Za-z0-9]+(?:[’'.,-][A-Za-z0-9]+)*%?|[\s\S]/gu),m=>m[0])
+    .flatMap(t=>t.length>40?Array.from(t):[t]).map(text=>({text}));
    for(const r of chunks){
     if(r.text==='\n'){await flush();continue;}
     font(size,bold);
     const w=r.img?r.w+3:g.measureText(r.text).width;
     if(x+w>491&&!(x+w<=503&&/^[。，、；：？！）]$/.test(r.text||'')))await flush();
+    if(!x&&r.text===' ')continue;
     line.push([x,r]);x+=w;h=Math.max(h,r.h||0);
    }
   }
@@ -121,7 +130,7 @@ async function word(title){
  function row(runs,kind){
   const heading=kind==='title',br=kind==='scan'&&body.length>1;
   const style='<w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="Microsoft YaHei"/>'+(kind?'<w:b/>':'')+'<w:color w:val="'+(kind?accent:ink)+'"/><w:sz w:val="'+(heading?30:23)+'"/></w:rPr>';
-  body.push('<w:p><w:pPr>'+(heading?'<w:keepNext/>':'')+(br?'<w:pageBreakBefore/>':'')+'<w:spacing w:after="140" w:line="264" w:lineRule="auto"/></w:pPr>'+runs.map(r=>r.img?pic(r):'<w:r>'+style+'<w:t xml:space="preserve">'+xml(r.text).replaceAll('\n','</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>').join('')+'</w:p>');
+  body.push('<w:p><w:pPr>'+(heading?'<w:keepNext/>':'')+(kind==='figure'?'<w:jc w:val="center"/>':'')+(br?'<w:pageBreakBefore/>':'')+'<w:spacing w:after="140" w:line="264" w:lineRule="auto"/></w:pPr>'+runs.map(r=>r.img?pic(r):'<w:r>'+style+'<w:t xml:space="preserve">'+xml(r.text).replaceAll('\n','</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>').join('')+'</w:p>');
  }
  row([{text:'No worries    /    '+title}],'label');
  return {row,bytes(){
@@ -161,8 +170,12 @@ export function printTools(get){
      if(q.read){await doc.row([await scan(q)],q.crop?'':'scan');continue;}
      await doc.row([{text:q.title}],'title');
      await doc.row(await parts(q.stem));
+     if(q.figure){
+      await doc.row([await diagram(q.figure)],'figure');
+      if(q.figure.title.includes('非原卷'))await doc.row([{text:q.figure.title}]);
+     }
      if(!only){
-      if(q.ans)await doc.row(await parts('参考答案　'+q.ans),'label');
+      if(q.ans)await doc.row(await parts('参考答案　'+q.ans.replace(/^答案\s*/,'')),'label');
       for(const [j,step] of (q.steps||[]).entries())await doc.row(await parts((q.numbered?'第 '+(j+1)+' 步　':'')+step));
       if(q.facts?.length)await doc.row(await parts('相关公式\n'+q.facts.join('\n')));
      }

@@ -211,11 +211,13 @@ export function initReading(run){
    choose();
    if(!lines.length)$('attempt').value=activeDraft;
  }
- function open(text,taskText=''){
+ function open(text,taskText='',figure){
    if(hasDraft()&&!confirm('切换内容会清空当前习作，继续吗？'))return;
    $('attempt').value='';
    attempts.clear();lines=[];current=0;
    writing=taskText;passage.value=writing||text;
+   $('writingFigure').replaceChildren();
+   if(figure)$('writingFigure').append(NWFigures.render(figure));
    passage.readOnly=!!writing;
    for(const id of ['sentenceNav','sentenceText','analyze'])$(id).hidden=!!writing;
    $('reader').querySelector('label[for=sentence]').hidden=!!writing;

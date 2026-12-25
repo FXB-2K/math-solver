@@ -754,6 +754,7 @@
       ${ansFold(obj, !isPaper)}
       ${fbBarHTML(obj.y + '-' + obj.no)}
     `;
+    if(obj.figure)$('#dStem').after(NWFigures.render(obj.figure));
     kp2Fill($('#dContent'), obj);
 
     const d = $('#detail');
@@ -805,6 +806,8 @@
           </div>
         </div>`).join('')}`;
 
+    const stems=$$('#pBody .pq-stem');
+    d.qs.forEach((q,i)=>{if(q.figure)stems[i].after(NWFigures.render(q.figure));});
     const el = $('#paper');
     el.classList.add('open');
     el.setAttribute('aria-hidden', 'false');
@@ -1944,6 +1947,7 @@
     $('#dNo').textContent = EN.y + ' · ' + sec.short;
     $('#dMark').classList.remove('on');
     $('#dContent').innerHTML = buildEnSection(sec) + fbBarHTML(EN.y + '-en-' + sec.id);
+    if(sec.figure)$('#dContent .en-chart')?.before(NWFigures.render(sec.figure));
     const d = $('#detail');
     d.classList.add('open');
     d.setAttribute('aria-hidden', 'false');
@@ -2034,7 +2038,7 @@
         <i class="cb-track"><em style="width:${Math.round(v / cmax * 100)}%"></em></i>
         <span class="cb-v">${v}${u || '%'}</span></div>`).join('');
     return head +
-      (chart ? `<div class="blk-label">图表数据</div><div class="en-chart">${chart}</div>` : '') +
+      (chart ? `<div class="blk-label">${sec.chartEstimate?"图表数据（约数）":"图表数据"}</div><div class="en-chart">${chart}</div>` : '') +
       `${foldBlock('范文', '✎', `<div class="en-sample">${sec.sample.split(/\n{2,}/).map(x => `<p>${markWords(x.replace(/\n/g, ' '))}</p>`).join('')}</div>`, false)}
        ${sec.tips && sec.tips.length ? foldBlock('写作要点', '▸', `<ol class="fx-list">${sec.tips.map(t => `<li>${ENT(t)}</li>`).join('')}</ol>`, false) : ''}`;
   }

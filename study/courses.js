@@ -1,5 +1,5 @@
-import {worksheet} from './book.js?v=nw9';
-import {printTools} from './print.js?v=7';
+import {worksheet} from './book.js?v=nw10';
+import {printTools} from './print.js?v=10';
 import {state,mark,notify,cloudCall,logView} from './archive.js?v=nw9';
 import {solveQuestions,structured} from './teacher.js?v=nw9';
 import {fingerprint,lookup,reused,store} from './journal.js?v=nw9';
@@ -10,6 +10,13 @@ const indexes={},downloads=new Map();
 const keyOf=(subject,q)=>[subject,q.y,q.no??q.id].join(':');
 const titleOf=q=>q.no?'第 '+q.no+' 题 · '+q.title:q.title;
 const clean=v=>String(v||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?(b|em|span)(\s[^>]*)?>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&').trim();
+const fullStem=q=>clean(q.stem)+(q.figure?.description?'\n图示说明：'+clean(q.figure.description):'');
+function chartText(q){
+ if(!q.chart)return '';
+ const caption=q.figure?.title||'图表数据';
+ return '\n'+caption+(q.chartEstimate?'（估读值，请按原图描述趋势）':'')+'\n'+
+   q.chart.map(([label,n,unit])=>label+'  '+(q.chartEstimate?'约 ':'')+n+(unit||'%')).join('\n');
+}
 function el(tag,text='',cls=''){
  const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;
 }
@@ -22,7 +29,7 @@ function details(title,text){
  return d;
 }
 async function load(sub,path){
- const url='../data/'+sub+'/'+path+'.json';
+ const url='../data/'+sub+'/'+path+'.json?v=10';
  if(!downloads.has(url)){
    downloads.set(url,fetch(url,{credentials:'omit'}).then(r=>{
      if(!r.ok)throw Error();return r.json();
@@ -111,8 +118,9 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
    box.textContent=(misses?misses+' 个年份暂未载入。':'')+(matches.length?'按题干相似度列出，请核对数字和条件后再引用。':'暂无相似题，可直接发送给 DeepSeek。');
    for(const {q,y,exact} of matches.slice(0,3)){
      const name=y+' 年'+subjects[s]+' · 第 '+q.no+' 题';
-     const ref=[name,clean(q.stem),'参考答案：'+clean(q.ans),...q.steps.map(clean)].join('\n');
+     const ref=[name,fullStem(q),'参考答案：'+clean(q.ans),...q.steps.map(clean)].join('\n');
      const d=details(name+(exact?' · 文字相似':' · 候选'),clean(q.stem));
+     if(q.figure)d.append(NWFigures.render(q.figure));
      d.open=exact;
      d.append(button('引用这道题的解析',()=>{
        attach(name,ref);mark([s,y,q.no].join(':'),'view');
@@ -216,7 +224,7 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
      const source=y+' 年'+subjects[s]+' · '+(q.short||'第 '+q.no+' 题');
      material.append(el('h3',source),el('small',q.title+' · '+q.pts+' 分'));
      const tools=studyControls(id);
-     const info={subject:s,source:id+' · '+source,question:clean(q.stem||q.title||source),answer:clean(q.ans)};
+     const info={subject:s,source:id+' · '+source,question:q.stem?fullStem(q):q.chart?q.dir+chartText(q):clean(q.title||source),answer:clean(q.ans)};
      tools.row.append(button('反馈此题',()=>community.feedback(info)),button('发到广场',()=>community.post(info)));
      material.append(tools.row);
      logView(id);
@@ -239,12 +247,16 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
  }
  function question(q,id,source,tools){
    const subject=sub;
-   const stem=clean(q.stem),ans=clean(q.ans),steps=q.steps.map(clean);
+   const stem=fullStem(q),ans=clean(q.ans),steps=q.steps.map(clean);
    const topics=el('div','','flex');
    for(const topic of q.topics){
      topics.append(button(topic,()=>{year.value='';find.value=topic;filter(null,topic);$('bank').scrollIntoView();},'tag'));
    }
-   material.append(topics,el('div',stem,'sourceText'));
+   material.append(topics,el('div',clean(q.stem),'sourceText'));
+   if(q.figure){
+     material.append(NWFigures.render(q.figure));
+     if(q.figure.description)material.append(details('查看图示文字说明',clean(q.figure.description)));
+   }
    const match=ans.match(/^(?:答案)?\s*[（(]?([ABCD]{1,4})/);
    if(['单选','多选','选择'].includes(q.sec)&&match){
      material.append(exercise(id,['A','B','C','D'].map(x=>[x,'']),match[1],'',tools.sync));
@@ -254,11 +266,11 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
    {
      actions.append(button('带解析去解题',()=>{
        const old=lastInput;lastInput=subject;
-       if(!setQuestion(stem,source,reference)){lastInput=old;return;}
+       if(!setQuestion(stem,source,reference,q.figure)){lastInput=old;return;}
        mark(id,'view');visit(subject,'quick');$('review').scrollIntoView();
      },'primary'));
      actions.append(button('仅填入原题',()=>{
-       if(!setQuestion(stem,'',''))return;
+       if(!setQuestion(stem,'','',q.figure))return;
        mark(id,'view');visit(subject,'quick');$('review').scrollIntoView();
      }));
    }
@@ -323,7 +335,7 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
    if(q.intro)material.append(el('p',q.intro,'copy'));
    const openReading=(text,task='')=>{
      mark(id,'view');$('reader').hidden=false;
-     reading.open(text,task);$('reader').scrollIntoView({block:'start'});
+     reading.open(text,task,task?q.figure:null);$('reader').scrollIntoView({block:'start'});
    };
    for(const [i,p] of (q.paras||q.blocks||[]).entries()){
      const block=el('div','','step');
@@ -333,9 +345,14 @@ export function courses({openBook,run,setQuestion,typeset,clearMath,reading,atta
      material.append(block);
    }
    if(q.tail)material.append(el('p',q.tail,'copy'));
-   if(q.chart)material.append(el('div',q.chart.map(a=>a.join(' ')).join('\n'),'inset copy'));
+   const prompt=q.dir+(q.intro?'\n'+q.intro:'');
+   if(q.figure)material.append(NWFigures.render(q.figure));
+   if(q.chart){
+     material.append(details(q.chartEstimate?'查看参考读数（约数）':'查看图表数据',chartText(q).trim()));
+     material.append(printTools(()=>({title:source,items:[{title:q.title,stem:prompt,figure:q.figure,steps:q.sample?['参考范文\n'+q.sample]:[]}]})));
+   }
    if(q.sample){
-     material.append(button('写一篇，请 AI 批改',()=>openReading('',q.dir+'\n'+JSON.stringify(q.chart||[]))),
+     material.append(button('写一篇，请 AI 批改',()=>openReading('',prompt+chartText(q))),
        details('查看题库范文',q.sample),details('写作建议',(q.tips||[]).join('\n')));
    }
    for(const item of (q.items?.length?q.items:q.blocks||[])){
